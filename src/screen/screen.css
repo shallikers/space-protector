@@ -1,0 +1,34 @@
+/* The page around the stage, and the stage's layers. */
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#app { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+
+.stage { position: relative; overflow: hidden; background: #0a0b2e; }
+.stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.stage-layer svg { display: block; }
+
+/* Placeholder lettering, until the ShalliGames low-poly letters arrive. */
+.stage-text { font-family: 'Arial Black', 'Arial Narrow', system-ui, sans-serif; color: #ffc21f; }
+.panel-label { font: 700 11px system-ui, sans-serif; letter-spacing: 3px; }
+
+.readout { position: absolute; display: flex; flex-direction: column; gap: 4px; }
+.readout-start { align-items: flex-start; }
+.readout-middle { align-items: center; }
+.readout-end { align-items: flex-end; }
+.readout-label { font: 700 11px system-ui, sans-serif; letter-spacing: 3px; color: #ffe08a; }
+.readout-value { font-size: 28px; line-height: 1; letter-spacing: 2px; text-shadow: 2px 2px 0 #7a2e0c; }
+
+.strip-readout { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+.strip-readout .readout-label { color: #c9a24a; }
+.strip-right { flex-direction: row-reverse; }
+.strip-title { position: absolute; display: flex; align-items: center; justify-content: center;
+  font: 700 12px system-ui, sans-serif; letter-spacing: 4px; color: #8f78c4; }
+
+.help { position: absolute; padding: 10px 14px; background: rgba(7, 6, 28, 0.72); border: 1px solid rgba(143, 120, 196, 0.6);
+  font: 500 12px/1.7 system-ui, sans-serif; color: #d9cff7; max-width: 330px; }
+.help-title { font-weight: 800; letter-spacing: 3px; color: #ffc21f; }
+.help-controls { color: #a99bd6; margin: 2px 0; }
+.help kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; margin-right: 4px; text-align: center; font: 700 11px system-ui, sans-serif;
+  color: #0a0b2e; background: #ffc21f; border-radius: 2px; }
+.paused { position: absolute; text-align: center; font-size: 44px; letter-spacing: 8px; text-shadow: 3px 3px 0 #7a2e0c; }
+[hidden] { display: none !important; }
