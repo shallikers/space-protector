@@ -60,6 +60,8 @@ export class InputLayer {
   }
 
   readonly #onKeyDown = (event: KeyboardEvent): void => {
+    // Leave browser shortcuts, such as Ctrl+F, to the browser.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (!this.#isMapped(event.code)) return;
     // Stop the browser using game keys, such as Tab moving focus or Space scrolling.
     event.preventDefault();

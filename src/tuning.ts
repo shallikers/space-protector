@@ -57,6 +57,13 @@ export const tuning = {
     topGap: 0.8,
     /** The length of the ship model. */
     length: 2.4,
+    /** How quickly the jets flare up and die down. */
+    jetEase: 6,
+    /** The jet flame's length at idle, and how much it grows at full thrust. */
+    jetIdleLength: 0.25,
+    jetThrustLength: 1.5,
+    /** How much the jet flame flickers, from 0 (steady) to 1. */
+    jetFlicker: 0.15,
     /** How far the ship is tipped towards the viewer, in degrees, so the tops of the wings show. */
     viewTilt: 28,
   },
@@ -106,7 +113,16 @@ export const tuning = {
     radarLine: 0x5fe8ff,
     radarTerrain: 0x9a5233,
     radarShip: 0xffffff,
+    shipDetail: 0x2a2f45,
     smartBomb: 0xff7ac0,
+    smartBombCap: 0xffc21f,
+    groundEdge: 0x6a3a2c,
+    radarBackground: 0x04051a,
+    panelTop: 0x2a0f4a,
+    panelBottom: 0x0a0b2e,
+    panelBevel: 0x8f78c4,
+    panelLabel: 0x8f5d10,
+    consoleBoxFill: 0x07081f,
   },
 
   panel: {
@@ -124,6 +140,12 @@ export const tuning = {
     boxPadding: 8,
     /** The narrowest the ships and smart bomb boxes may be. */
     minSideBox: 150,
+    /** The width of each score box in the panel strip. */
+    scoreBoxWidth: 310,
+    /** The console models: the length of each small ship, the gap between models, and the bombs' spin speed. */
+    iconShipLength: 36,
+    iconSpacing: 48,
+    bombSpin: 0.8,
     /** How many ships and smart bombs the placeholder console shows. */
     placeholderShips: 3,
     placeholderBombs: 3,

@@ -141,6 +141,8 @@ export class ScreenDemo {
   readonly #resize = (): void => {
     const width = this.#stage.element.clientWidth;
     const height = this.#stage.element.clientHeight;
+    // The pixel density can change with browser zoom, or on a move to another screen.
+    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.#renderer.setSize(width, height, false);
   };
 
@@ -189,7 +191,7 @@ export class ScreenDemo {
 
     renderer.setScissorTest(true);
     this.#renderInto(this.#layout.windscreen, scale, this.#main.scene, this.#main.camera, 0x000000);
-    this.#renderInto(this.#layout.radar, scale, this.#radar.scene, this.#radar.camera, 0x04051a);
+    this.#renderInto(this.#layout.radar, scale, this.#radar.scene, this.#radar.camera, tuning.colours.radarBackground);
 
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, this.#stage.element.clientWidth, this.#stage.element.clientHeight);

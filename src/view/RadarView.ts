@@ -23,18 +23,41 @@ export class RadarView {
   readonly #screenWidth: number;
   readonly #ridge: Ridge;
   readonly #ridgeDepth: number;
-  #terrain: RepeatedStrip | null = null;
-  readonly #brackets = new THREE.Group();
+  readonly #terrainGeometry: THREE.BufferGeometry;
+  readonly #terrain: RepeatedStrip;
+  readonly #bracketGeometry: THREE.BufferGeometry;
+  readonly #brackets: THREE.LineSegments;
   readonly #shipDot: THREE.Mesh;
+
+  /** How many points the terrain outline has, from one end of the world to the other. */
+  static readonly TERRAIN_SAMPLES = 480;
 
   constructor(worldWidth: number, screenWidth: number, ridge: Ridge, ridgeDepth: number) {
     this.#worldWidth = worldWidth;
     this.#screenWidth = screenWidth;
     this.#ridge = ridge;
     this.#ridgeDepth = ridgeDepth;
+
+    // The geometry is made once. A change of view only moves its points, so nothing builds up.
+    this.#terrainGeometry = new THREE.BufferGeometry();
+    this.#terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((RadarView.TERRAIN_SAMPLES + 1) * 3), 3));
+    const terrainMaterial = new THREE.LineBasicMaterial({ color: tuning.colours.radarTerrain });
+    this.#terrain = new RepeatedStrip(() => new THREE.Line(this.#terrainGeometry, terrainMaterial), worldWidth);
+
+    this.#bracketGeometry = new THREE.BufferGeometry();
+    this.#bracketGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12 * 3), 3));
+    this.#brackets = new THREE.LineSegments(this.#bracketGeometry, new THREE.LineBasicMaterial({ color: tuning.colours.radarLine }));
+
     this.#shipDot = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: tuning.colours.radarShip }));
     this.#shipDot.position.z = 1;
-    this.scene.add(this.#brackets, this.#shipDot);
+    this.scene.add(this.#terrain.object, this.#brackets, this.#shipDot);
+  }
+
+  /** The brackets' width, in world units: always exactly one screen. */
+  get bracketWidth(): number {
+    this.#bracketGeometry.computeBoundingBox();
+    const box = this.#bracketGeometry.boundingBox;
+    return box ? box.max.x - box.min.x : 0;
   }
 
   /**
@@ -46,24 +69,19 @@ export class RadarView {
     Object.assign(this.camera, { left: -half, right: half, top: viewHeight, bottom: 0 });
     this.camera.updateProjectionMatrix();
 
-    if (this.#terrain) this.scene.remove(this.#terrain.object);
-    const samples = 480;
-    const points: THREE.Vector3[] = [];
-    for (let i = 0; i <= samples; i++) {
-      const x = (i / samples) * this.#worldWidth;
-      points.push(new THREE.Vector3(x, apparentHeight(ridgeHeightAt(this.#ridge, x), this.#ridgeDepth), 0));
+    const terrain = this.#terrainGeometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i <= RadarView.TERRAIN_SAMPLES; i++) {
+      const x = (i / RadarView.TERRAIN_SAMPLES) * this.#worldWidth;
+      terrain.setXYZ(i, x, apparentHeight(ridgeHeightAt(this.#ridge, x), this.#ridgeDepth), 0);
     }
-    const geometry = new THREE.BufferGeometry().setFromPoints(points);
-    const material = new THREE.LineBasicMaterial({ color: tuning.colours.radarTerrain });
-    this.#terrain = new RepeatedStrip(() => new THREE.Line(geometry, material), this.#worldWidth);
-    this.scene.add(this.#terrain.object);
+    terrain.needsUpdate = true;
+    this.#terrainGeometry.computeBoundingSphere();
 
-    this.#buildBrackets(viewHeight);
+    this.#placeBrackets(viewHeight);
   }
 
   /** The brackets marking the part of the world on screen: exactly one screen wide and the full height. */
-  #buildBrackets(viewHeight: number): void {
-    this.#brackets.clear();
+  #placeBrackets(viewHeight: number): void {
     const half = this.#screenWidth / 2;
     const arm = this.#screenWidth * 0.06;
     const top = viewHeight * 0.97;
@@ -72,16 +90,19 @@ export class RadarView {
       [-half + arm, top, -half, top], [-half, top, -half, bottom], [-half, bottom, -half + arm, bottom],
       [half - arm, top, half, top], [half, top, half, bottom], [half, bottom, half - arm, bottom],
     ];
-    const geometry = new THREE.BufferGeometry().setFromPoints(
-      segments.flatMap(([x1, y1, x2, y2]) => [new THREE.Vector3(x1, y1, 0), new THREE.Vector3(x2, y2, 0)]),
-    );
-    this.#brackets.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: tuning.colours.radarLine })));
+    const points = this.#bracketGeometry.getAttribute('position') as THREE.BufferAttribute;
+    segments.forEach(([x1 = 0, y1 = 0, x2 = 0, y2 = 0], i) => {
+      points.setXYZ(i * 2, x1, y1, 0);
+      points.setXYZ(i * 2 + 1, x2, y2, 0);
+    });
+    points.needsUpdate = true;
+    this.#bracketGeometry.computeBoundingSphere();
   }
 
   sync(ship: Ship, cameraX: number): void {
     this.camera.position.x = cameraX;
     this.#brackets.position.x = cameraX;
-    this.#terrain?.follow(cameraX);
+    this.#terrain.follow(cameraX);
     this.#shipDot.position.set(nearestImage(ship.x, cameraX, this.#worldWidth), ship.y, 1);
   }
 }

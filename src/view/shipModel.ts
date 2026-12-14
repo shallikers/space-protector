@@ -24,7 +24,7 @@ export function buildShipModel(): ShipModelParts {
   const c = tuning.colours;
   const hull = new THREE.MeshStandardMaterial({ color: c.shipHull, roughness: 0.45, metalness: 0.25, flatShading: true });
   const stripe = new THREE.MeshStandardMaterial({ color: c.shipStripe, roughness: 0.4, flatShading: true, emissive: c.shipStripe, emissiveIntensity: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f45, roughness: 0.6, flatShading: true });
+  const dark = new THREE.MeshStandardMaterial({ color: c.shipDetail, roughness: 0.6, flatShading: true });
 
   const root = new THREE.Group();
 

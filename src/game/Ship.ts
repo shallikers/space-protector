@@ -64,6 +64,8 @@ export class Ship {
   thrusting = false;
 
   readonly #worldWidth: number;
+  /** The speed the ship settles to with no thrust: the cruise speed, or 0 in Classic flight. */
+  #idleSpeed: number = tuning.ship.cruiseSpeed;
 
   constructor(x: number, y: number, worldWidth: number) {
     this.x = x;
@@ -74,7 +76,7 @@ export class Ship {
   /** Forward speed from 0 at cruise (or rest) to 1 at top speed. Used by the Planetoid camera. */
   get speedFraction(): number {
     const forward = this.vx * this.facing;
-    return clamp(forward / tuning.ship.topSpeed, 0, 1);
+    return clamp((forward - this.#idleSpeed) / (tuning.ship.topSpeed - this.#idleSpeed), 0, 1);
   }
 
   update(dt: number, command: PilotCommand, flightModel: FlightModelName, bounds: FlightBounds): void {
@@ -82,16 +84,17 @@ export class Ship {
 
     // Reversing. Pressing reverse, or the direction behind the ship, turns it round.
     // Reversing again mid-roll is allowed: the roll simply runs back from where it is.
+    // If both come in the same frame, the reverse wins, so the two do not cancel out.
     if (command.reverse) this.facing = this.facing === 1 ? -1 : 1;
-    if (command.directionPressed !== 0 && command.directionPressed !== this.facing) {
+    else if (command.directionPressed !== 0 && command.directionPressed !== this.facing) {
       this.facing = command.directionPressed > 0 ? 1 : -1;
     }
     this.turn = moveTowards(this.turn, this.facing === 1 ? 0 : 1, dt / t.rollTime);
 
     // Thrust: the thrust action, or holding the direction the ship faces.
     this.thrusting = command.thrust || (command.directionHeld !== 0 && command.directionHeld === this.facing);
-    const idleSpeed = flightModel === 'planetoid' ? t.cruiseSpeed : 0;
-    const targetVx = this.facing * (this.thrusting ? t.topSpeed : idleSpeed);
+    this.#idleSpeed = flightModel === 'planetoid' ? t.cruiseSpeed : 0;
+    const targetVx = this.facing * (this.thrusting ? t.topSpeed : this.#idleSpeed);
     const rate = this.thrusting ? t.thrustAcceleration : t.drag;
     this.vx = moveTowards(this.vx, targetVx, rate * dt);
     this.x = wrap(this.x + this.vx * dt, this.#worldWidth);
@@ -107,6 +110,6 @@ export class Ship {
     // The bank eases in when climbing or diving, and back to level otherwise.
     const bankTarget = (this.vy / t.climbSpeed) * (t.bankAngle * Math.PI) / 180;
     this.bank = ease(this.bank, bankTarget, t.bankEase, dt);
-    this.thrustLevel = ease(this.thrustLevel, this.thrusting ? 1 : 0, 6, dt);
+    this.thrustLevel = ease(this.thrustLevel, this.thrusting ? 1 : 0, t.jetEase, dt);
   }
 }

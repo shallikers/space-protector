@@ -12,12 +12,15 @@ import { FLIGHT_MODEL_LABELS, type SettingsValues, TOP_BAR_LABELS } from '../gam
 import { KEY_LAYOUT_LABELS } from '../input/keyLayouts';
 import { type Rect, type ScreenLayout, STAGE_HEIGHT, STAGE_WIDTH, windscreenOutline } from './layout';
 import type { Stage } from './Stage';
+import { tuning } from '../tuning';
 
-const PANEL_TOP = '#2A0F4A';
-const PANEL_BOTTOM = '#0A0B2E';
-const LILAC = '#8F78C4';
-const DIM_AMBER = '#8F5D10';
-const BOX_FILL = '#07081F';
+/** A colour from the tuning file, written the way SVG expects. */
+const css = (colour: number): string => `#${colour.toString(16).padStart(6, '0')}`;
+const PANEL_TOP = css(tuning.colours.panelTop);
+const PANEL_BOTTOM = css(tuning.colours.panelBottom);
+const LILAC = css(tuning.colours.panelBevel);
+const DIM_AMBER = css(tuning.colours.panelLabel);
+const BOX_FILL = css(tuning.colours.consoleBoxFill);
 
 const CONTROLS: Readonly<Record<SettingsValues['keyLayout'], string>> = {
   planetoid: 'A / Z climb and dive · Shift thrust · Space reverse · Comma / Full stop fly left and right',
@@ -102,7 +105,7 @@ export class PanelView {
 
   /** The score boxes in the panel strip: one at each end. */
   static #stripBoxes(strip: Rect): [Rect, Rect] {
-    const w = 310;
+    const w = tuning.panel.scoreBoxWidth;
     return [
       { x: strip.x, y: strip.y, w, h: strip.h },
       { x: strip.x + strip.w - w, y: strip.y, w, h: strip.h },

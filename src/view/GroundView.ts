@@ -17,7 +17,7 @@ export class GroundView {
     ground.position.set(0, (t.groundHeight - 40) / 2, t.groundDepth);
     const edge = new THREE.Mesh(
       new THREE.PlaneGeometry(400, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0x6a3a2c }),
+      new THREE.MeshBasicMaterial({ color: tuning.colours.groundEdge }),
     );
     edge.position.set(0, t.groundHeight, t.groundDepth + 0.01);
     this.object.add(ground, edge);

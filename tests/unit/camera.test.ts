@@ -20,9 +20,7 @@ describe('the Planetoid camera', () => {
     const ship = new Ship(50, 8, WORLD);
     const rig = new CameraRig(ship, SCREEN, WORLD);
     run(ship, rig, 2, {}, 'planetoid');
-    // At cruise, the speed fraction is small, so the ship sits just past 25%.
-    expect(rig.shipScreenPosition(ship)).toBeGreaterThan(0.25);
-    expect(rig.shipScreenPosition(ship)).toBeLessThan(0.3);
+    expect(rig.shipScreenPosition(ship)).toBeCloseTo(tuning.camera.planetoidBackOffset, 3);
   });
 
   it('moves the ship towards the middle at top speed', () => {
@@ -38,8 +36,27 @@ describe('the Planetoid camera', () => {
     run(ship, rig, 2, {}, 'planetoid');
     run(ship, rig, 1 / 60, { reverse: true }, 'planetoid');
     run(ship, rig, 3, {}, 'planetoid');
-    expect(rig.shipScreenPosition(ship)).toBeGreaterThan(0.7);
-    expect(rig.shipScreenPosition(ship)).toBeLessThan(0.75);
+    expect(rig.shipScreenPosition(ship)).toBeCloseTo(1 - tuning.camera.planetoidBackOffset, 3);
+  });
+
+  it('follows the ship across the join of the world without a jump, at top speed and through a reverse', () => {
+    const ship = new Ship(WORLD - 10, 8, WORLD);
+    const rig = new CameraRig(ship, SCREEN, WORLD);
+    let previous = rig.shipScreenPosition(ship);
+    const check = (): void => {
+      const now = rig.shipScreenPosition(ship);
+      expect(Math.abs(now - previous)).toBeLessThan(0.05);
+      previous = now;
+    };
+    for (let i = 0; i < 120; i++) {
+      run(ship, rig, 1 / 60, { thrust: true }, 'planetoid');
+      check();
+    }
+    run(ship, rig, 1 / 60, { reverse: true }, 'planetoid');
+    for (let i = 0; i < 300; i++) {
+      run(ship, rig, 1 / 60, { thrust: true }, 'planetoid');
+      check();
+    }
   });
 });
 

@@ -40,8 +40,9 @@ export class ShipView {
     this.#turnGroup.rotation.y = ship.turn * Math.PI;
     this.#rollGroup.rotation.x = ship.turn * Math.PI * 2;
 
-    const flicker = 0.85 + 0.15 * Math.sin(this.#time * 47) * Math.sin(this.#time * 23);
-    const length = 0.25 + ship.thrustLevel * 1.5 * flicker;
+    const t = tuning.ship;
+    const flicker = 1 - t.jetFlicker + t.jetFlicker * Math.sin(this.#time * 47) * Math.sin(this.#time * 23);
+    const length = t.jetIdleLength + ship.thrustLevel * t.jetThrustLength * flicker;
     this.#jet.scale.set(0.7 + ship.thrustLevel * 0.5, length, 0.7 + ship.thrustLevel * 0.5);
   }
 }

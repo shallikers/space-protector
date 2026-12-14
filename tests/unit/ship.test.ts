@@ -49,6 +49,12 @@ describe('the ship', () => {
     expect(ship.facing).toBe(1);
   });
 
+  it('turns round when reverse and the direction behind it come in the same frame', () => {
+    const ship = new Ship(50, 8, WORLD);
+    ship.update(1 / 60, { ...idle, reverse: true, directionPressed: -1 }, 'planetoid', bounds);
+    expect(ship.facing).toBe(-1);
+  });
+
   it('barrel rolls round over the roll time, and can roll back from mid-roll', () => {
     const ship = new Ship(50, 8, WORLD);
     ship.update(1 / 60, { ...idle, reverse: true }, 'planetoid', bounds);

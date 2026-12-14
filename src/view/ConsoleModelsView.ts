@@ -11,8 +11,6 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '../screen/layout';
 import { tuning } from '../tuning';
 import { buildShipModel } from './shipModel';
 
-const ICON_SPACING = 48;
-
 export class ConsoleModelsView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera(0, STAGE_WIDTH, 0, -STAGE_HEIGHT, -200, 200);
@@ -26,7 +24,7 @@ export class ConsoleModelsView {
     sun.position.set(...l.direction);
     this.scene.add(new THREE.AmbientLight(l.ambientColour, l.ambientIntensity), sun);
 
-    const shipScale = 36 / tuning.ship.length;
+    const shipScale = tuning.panel.iconShipLength / tuning.ship.length;
     for (let i = 0; i < tuning.panel.placeholderShips; i++) {
       const { root, jet } = buildShipModel();
       jet.visible = false;
@@ -39,7 +37,7 @@ export class ConsoleModelsView {
     }
 
     const bombMaterial = new THREE.MeshStandardMaterial({ color: tuning.colours.smartBomb, roughness: 0.35, flatShading: true, emissive: tuning.colours.smartBomb, emissiveIntensity: 0.2 });
-    const capMaterial = new THREE.MeshStandardMaterial({ color: 0xffc21f, roughness: 0.4, flatShading: true });
+    const capMaterial = new THREE.MeshStandardMaterial({ color: tuning.colours.smartBombCap, roughness: 0.4, flatShading: true });
     for (let i = 0; i < tuning.panel.placeholderBombs; i++) {
       const bomb = new THREE.Group();
       bomb.add(new THREE.Mesh(new THREE.IcosahedronGeometry(11, 0), bombMaterial));
@@ -55,13 +53,13 @@ export class ConsoleModelsView {
   setLayout(layout: ScreenLayout): void {
     const ships = layout.shipsBox;
     const rowY = -(ships.y + ships.h * 0.62);
-    this.#ships.forEach((ship, i) => ship.position.set(ships.x + 36 + i * ICON_SPACING, rowY, 0));
+    this.#ships.forEach((ship, i) => ship.position.set(ships.x + 36 + i * tuning.panel.iconSpacing, rowY, 0));
     const bombs = layout.bombsBox;
-    this.#bombs.forEach((bomb, i) => bomb.position.set(bombs.x + bombs.w - 30 - i * ICON_SPACING, rowY, 0));
+    this.#bombs.forEach((bomb, i) => bomb.position.set(bombs.x + bombs.w - 30 - i * tuning.panel.iconSpacing, rowY, 0));
   }
 
   update(dt: number): void {
     this.#time += dt;
-    this.#bombs.forEach((bomb, i) => (bomb.rotation.y = this.#time * 0.8 + i));
+    this.#bombs.forEach((bomb, i) => (bomb.rotation.y = this.#time * tuning.panel.bombSpin + i));
   }
 }
