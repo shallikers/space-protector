@@ -166,8 +166,13 @@ test('a lander takes a man and carries him up; shot, it drops him, and the ship 
   await page.evaluate(() => (window as TestWindow).spaceProtector?.abduct?.());
   await expect.poll(async () => (await snapshot(page)).menCarried, { timeout: 10000 }).toBeGreaterThan(0);
   const score = (await snapshot(page)).score;
-  await page.evaluate(() => (window as TestWindow).spaceProtector?.rescue?.());
-  await expect.poll(async () => (await snapshot(page)).menCaught, { timeout: 3000 }).toBe(1);
+  // The rescue only acts while the ship is flying, so it is tried until the catch is made.
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => (window as TestWindow).spaceProtector?.rescue?.());
+      return (await snapshot(page)).menCaught;
+    }, { timeout: 15000 })
+    .toBe(1);
   expect((await snapshot(page)).score).toBeGreaterThan(score);
   expect(errors).toEqual([]);
 });
