@@ -12,6 +12,10 @@
  *   ├── Laser                (a pool of beams)
  *   ├── SmartBomb
  *   └── Score
+ *
+ * Danger: an invader that touches the ship destroys it, and is destroyed too.
+ * Time slows for a moment, then the next ship flies in with a short shield.
+ * After the last ship, `gameOver` tells the shell.
  */
 import { Signal } from '../core/signal';
 import type { ActionFrame } from '../input/actions';
@@ -39,6 +43,12 @@ export class Score {
 
   reset(): void {
     Object.assign(this, { score: 0, shown: 0, bombs: tuning.smartBombs, ships: tuning.game.ships, level: 1 });
+  }
+
+  /** A new biome brings one more ship and one more smart bomb, up to the limits. Points never do. */
+  gainBiome(): void {
+    this.ships = Math.min(tuning.game.maxShips, this.ships + 1);
+    this.bombs = Math.min(tuning.game.maxBombs, this.bombs + 1);
   }
 
   /** Rolls the shown score towards the real one, and lifts the high score once it is beaten. */
@@ -120,10 +130,18 @@ export class Play {
   readonly score = new Score();
   /** Emitted with the new level number when a level is cleared and the next begins. */
   readonly levelStarted = new Signal<number>();
+  /** Emitted with the place the ship was lost, for the wreck, the flash and the radar. */
+  readonly shipLost = new Signal<{ x: number; y: number }>();
+  /** Emitted once, when the last ship is lost and its wreck has settled. */
+  readonly gameOver = new Signal<void>();
   readonly #world: World;
   readonly #blasts: Blasts;
   readonly #random: Random;
   #levelPause = 0;
+  /** Real time since the ship was lost, and how long the slow motion has left. */
+  #down = 0;
+  #slow = 0;
+  #over = false;
 
   constructor(world: World, blasts: Blasts, random: Random = Math.random) {
     this.#world = world;
@@ -158,6 +176,9 @@ export class Play {
     this.swarm.clear();
     this.laser.clear();
     this.#world.timeScale = 1;
+    // The console shows a full set again on the title screen.
+    this.score.ships = tuning.game.ships;
+    this.score.bombs = tuning.smartBombs;
     this.landers.slice(0, tuning.landers.homeCount).forEach((l) => l.spawn(this.#random));
   }
 
@@ -170,13 +191,23 @@ export class Play {
     this.camera.snap();
     this.ship.startFlyIn();
     this.#levelPause = 0;
+    this.#down = 0;
+    this.#slow = 0;
+    this.#over = false;
+    this.#world.timeScale = 1;
     this.#spawnField();
   }
 
-  /** One step of play: the pilot's actions, the ship, the camera, and the next level when this one is clear. */
+  /** One step of play: the pilot's actions, the ship, the camera, danger, and the next level when this one is clear. */
   updatePlay(realDt: number, frame: ActionFrame, flightModel: FlightModelName, keyLayout: KeyLayoutName): void {
     const dt = realDt * this.#world.timeScale;
     const ship = this.ship;
+    this.#updateSlowMotion(realDt);
+    if (!ship.alive) {
+      this.#updateLost(realDt);
+      this.camera.update(dt, flightModel);
+      return;
+    }
     const flyingIn = ship.flyIn > 0;
     ship.updateFlyIn(realDt);
     const control = !flyingIn && !this.bomb.active;
@@ -184,16 +215,82 @@ export class Play {
     if (control && frame.pressed('fire')) this.fire();
     if (control && frame.pressed('smartBomb')) this.bomb.throw(ship, this.#world, this.score);
     this.camera.update(dt, flightModel);
+    this.checkHits();
 
-    if (this.cleared) {
+    if (ship.alive && this.cleared) {
       this.#levelPause += realDt;
       if (this.#levelPause > tuning.game.levelPause) {
         this.#levelPause = 0;
         this.score.level++;
+        if ((this.score.level - 1) % tuning.game.levelsPerTheme === 0) this.score.gainBiome();
         this.#spawnField();
         this.levelStarted.emit(this.score.level);
       }
     }
+  }
+
+  /** The invader touching the ship, if any. The ship's hit box is an oval, widened by each invader's reach. */
+  touching(): { target: Target; kind: TargetKind } | null {
+    const ship = this.ship, d = tuning.danger;
+    const kinds: ReadonlyArray<readonly [ReadonlyArray<Target>, TargetKind, number]> = [
+      [this.landers, 'lander', d.reachLander],
+      [this.eggs, 'egg', d.reachEgg],
+      [this.swarm.darts, 'dart', d.reachDart],
+    ];
+    for (const [targets, kind, reach] of kinds) {
+      for (const target of targets) {
+        if (!target.alive) continue;
+        const dx = rel(target.hitX, ship.x) / (d.shipHalfLength + reach);
+        const dy = (target.y - ship.y) / (d.shipHalfHeight + reach);
+        if (dx * dx + dy * dy < 1) return { target, kind };
+      }
+    }
+    return null;
+  }
+
+  /** Destroys the ship and the invader it touches, unless the shield is up. */
+  checkHits(): void {
+    const ship = this.ship;
+    if (!ship.alive || ship.shield > 0) return;
+    const hit = this.touching();
+    if (!hit) return;
+    // A rammed egg is destroyed before it can hatch.
+    this.kill(hit.target, hit.kind, true);
+    this.loseShip();
+  }
+
+  /** The ship is lost: it breaks apart, time slows, and one ship comes off the count. */
+  loseShip(): void {
+    const ship = this.ship;
+    if (!ship.alive) return;
+    ship.alive = false;
+    ship.thrusting = false;
+    this.score.ships = Math.max(0, this.score.ships - 1);
+    this.#down = 0;
+    this.#slow = tuning.danger.slowTime;
+    this.#blasts.boom('big', ship.x, ship.y, [0xd6dbe6, 0xffc21f, 0xff4fa8]);
+    this.shipLost.emit({ x: ship.x, y: ship.y });
+  }
+
+  /** While the ship is lost: wait, then fly in the next ship, or end the game after the last. */
+  #updateLost(realDt: number): void {
+    this.#down += realDt;
+    if (this.#down < tuning.danger.nextShipDelay) return;
+    if (this.score.ships > 0) {
+      this.ship.respawn();
+      this.camera.snap();
+      this.ship.startFlyIn();
+    } else if (!this.#over) {
+      this.#over = true;
+      this.gameOver.emit();
+    }
+  }
+
+  /** The slow motion after a loss. The smart bomb's own slow motion wins while it flies. */
+  #updateSlowMotion(realDt: number): void {
+    if (this.#slow <= 0) return;
+    this.#slow = Math.max(0, this.#slow - realDt);
+    if (!this.bomb.active) this.#world.timeScale = this.#slow > 0 ? tuning.danger.slowMotion : 1;
   }
 
   /** Moves everything that lives on regardless of mode: the bomb, the invaders, the swarm, the men and the laser. */
@@ -202,7 +299,7 @@ export class Play {
     this.bomb.update(realDt, this.#world, this.#blasts, this.targets(), this.kill);
     for (const l of this.landers) if (l.alive) l.update(dt);
     for (const e of this.eggs) if (e.alive) e.update(dt);
-    this.swarm.update(dt, playing ? this.ship : null);
+    this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     for (const m of this.men) m.update(dt);
     this.laser.update(dt);
   }

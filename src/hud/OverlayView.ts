@@ -45,7 +45,7 @@ export class OverlayView {
     c.beginPath();
     c.rect(WS.x, WS.y, WS.w, WS.h);
     c.clip();
-    if (shell.mode === 'play') {
+    if (shell.mode === 'play' || shell.mode === 'over') {
       text2d(c, pad(score.shown, 6), WS.x + 56, WS.y + 18, 26);
       text2d(c, `LEVEL ${pad(score.level, 2)}`, WS.x + WS.w - 56, WS.y + 20, 22, { anchor: 'end' });
     } else if (shell.mode === 'home') {

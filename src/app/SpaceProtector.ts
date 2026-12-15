@@ -52,6 +52,9 @@ export interface GameSnapshot {
   cameraX: number;
   worldWidth: number;
   landersAlive: number;
+  ships: number;
+  bombs: number;
+  shipAlive: boolean;
   frames: number;
   stageScale: number;
 }
@@ -165,6 +168,21 @@ export class SpaceProtector {
     requestAnimationFrame(loop);
   }
 
+  /** Test mode only: drops the shield and puts a lander on the ship, so tests can see a ship lost. */
+  testRam(): void {
+    const ship = this.play.ship, lander = this.play.landers[0];
+    if (this.shell.mode !== 'play' || !ship.alive || !lander) return;
+    ship.shield = 0;
+    ship.flyIn = 0;
+    Object.assign(lander, { alive: true, x: ship.x, xd: ship.x, y: ship.y, baseY: ship.y, vx: 0 });
+    this.play.checkHits();
+  }
+
+  /** Test mode only: one more ship and smart bomb, as when the biome changes. */
+  testExtra(): void {
+    this.play.score.gainBiome();
+  }
+
   snapshot(): GameSnapshot {
     const s = this.shell, p = this.play;
     return {
@@ -183,6 +201,9 @@ export class SpaceProtector {
       cameraX: this.world.camX,
       worldWidth: WORLD,
       landersAlive: p.landers.filter((l) => l.alive).length,
+      ships: p.score.ships,
+      bombs: p.score.bombs,
+      shipAlive: p.ship.alive,
       frames: this.#frames,
       stageScale: this.stage.scale,
     };
