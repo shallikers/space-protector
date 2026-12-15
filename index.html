@@ -5,18 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
     <title>Space Protector</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: radial-gradient(circle at 50% 45%, #3a1f72, #1d0f45 55%, #07031a); overflow: hidden; }
-      #title { position: fixed; left: 0; right: 0; bottom: 12vh; text-align: center; pointer-events: none;
-        color: #ffc21f; font: italic 900 6vw/1 system-ui, sans-serif; letter-spacing: 0.12em; text-shadow: 0.06em 0.06em 0 #7a2e0c; }
-      #subtitle { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; pointer-events: none;
-        color: #b9a7f0; font: 400 1.6vw/1 system-ui, sans-serif; letter-spacing: 0.3em; }
-    </style>
+    <link rel="stylesheet" href="/src/screen/screen.css" />
   </head>
   <body>
-    <canvas id="game"></canvas>
-    <div id="title">SPACE PROTECTOR</div>
-    <div id="subtitle">SHALLIGAMES PRESENTS · COMING SOON</div>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
