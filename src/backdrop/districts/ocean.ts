@@ -3,7 +3,7 @@ import { archBand, bg, box, css, cyl, dk, glowDisc, hex, mix, pick, plume, poly,
 import type { District } from './district';
 
 /** How the starship lies: its tilt, how high its centre sits, and the line where the sea cuts it. */
-const SHIP = { tilt: -0.3, lift: -110, sea: -70 };
+const SHIP = { tilt: -0.3, lift: -92, sea: -70 };
 
 function starship(t: number): void {
   bg.save();
