@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { BackdropView } from '../backdrop/BackdropView';
 import { Blasts } from '../game/Blasts';
+import { missileSpeed } from '../game/Missiles';
 import { Play } from '../game/Play';
 import { Settings } from '../game/settings';
 import { Shell } from '../game/Shell';
@@ -29,6 +30,7 @@ import { OverlayView } from '../hud/OverlayView';
 import { STAGE_W, CONSOLE_H } from '../hud/layout';
 import { InputLayer } from '../input/InputLayer';
 import { THEMES } from '../themes/themes';
+import { tuning } from '../tuning';
 import { ConsoleView } from '../view/ConsoleView';
 import { ExplosionsView } from '../view/ExplosionsView';
 import { addLights, makeRenderer, setupColour } from '../view/materials';
@@ -52,6 +54,7 @@ export interface GameSnapshot {
   cameraX: number;
   worldWidth: number;
   landersAlive: number;
+  missilesInFlight: number;
   ships: number;
   bombs: number;
   shipAlive: boolean;
@@ -180,6 +183,15 @@ export class SpaceProtector {
     this.play.checkHits();
   }
 
+  /** Test mode only: drops the shield and launches a missile at the ship from a little way off, so tests can see a missile hit. */
+  testMissile(): void {
+    const ship = this.play.ship, m = this.play.missiles.missiles[0];
+    if (this.shell.mode !== 'play' || !ship.alive || !m) return;
+    ship.shield = 0;
+    ship.flyIn = 0;
+    Object.assign(m, { alive: true, x: ship.x, y: ship.y + 80, vx: 0, vy: -missileSpeed(), life: tuning.missiles.life, burst: 0, owner: null });
+  }
+
   /** Test mode only: one more ship and smart bomb, as when the biome changes. */
   testExtra(): void {
     this.play.score.gainBiome();
@@ -203,6 +215,7 @@ export class SpaceProtector {
       cameraX: this.world.camX,
       worldWidth: WORLD,
       landersAlive: p.landers.filter((l) => l.alive).length,
+      missilesInFlight: p.missiles.missiles.filter((m) => m.alive).length,
       ships: p.score.ships,
       bombs: p.score.bombs,
       shipAlive: p.ship.alive,

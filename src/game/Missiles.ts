@@ -7,8 +7,9 @@
  * - Between volleys a lander waits a random gap. But if the ship lines up
  *   with one of its eight directions and none of its missiles is in flight,
  *   it fires at once, on the shape that holds the ship's direction.
- * - Close to the ship a missile fires its rocket harder and curves in a
- *   little. The turn is small and late, mainly for show.
+ * - Close to the ship, while the ship is still ahead of it, a missile fires
+ *   its rocket harder and curves in a little. The turn is small and late,
+ *   mainly for show. A test checks it adds little danger.
  *
  * Missiles live in a fixed pool, so none are created during play.
  */
@@ -39,17 +40,21 @@ export const missileSpeed = (): number => missileRange() / tuning.missiles.life;
 
 /**
  * Which of the lander's eight directions the ship sits on, or -1 if none.
- * Lined up means within a small distance of the line, and within the missiles' range.
+ * Lined up means close enough to the line that a missile flying along it would
+ * touch the ship, and within the missiles' range.
  */
 export function lineUp(fromX: number, fromY: number, ship: { x: number; y: number }): number {
   const dx = rel(ship.x, fromX), dy = ship.y - fromY;
   const reach = missileRange();
   if (Math.hypot(dx, dy) > reach) return -1;
+  const hitX = tuning.danger.shipHalfLength + tuning.missiles.reach, hitY = tuning.danger.shipHalfHeight + tuning.missiles.reach;
   for (let k = 0; k < 8; k++) {
     const a = DIRECTIONS[k] ?? 0, cx = Math.cos(a), cy = Math.sin(a);
     const along = dx * cx + dy * cy;
-    const off = Math.abs(dx * cy - dy * cx);
-    if (along > 0 && off < tuning.missiles.lineUpWidth) return k;
+    if (along <= 0) continue;
+    // How far the ship sits off the line, measured against its touching oval, as in `touching`.
+    const ox = (dx - along * cx) / hitX, oy = (dy - along * cy) / hitY;
+    if (ox * ox + oy * oy < 1) return k;
   }
   return -1;
 }
@@ -101,7 +106,10 @@ export class Missiles {
       }
       if (ship?.alive) {
         const dx = rel(ship.x, m.x), dy = ship.y - m.y, d = Math.hypot(dx, dy);
-        if (d < t.burstRange) m.burst = Math.min(1, m.burst + dt / t.burstRise);
+        // Only while the ship is still ahead: a missile that has passed it does not turn back.
+        const ahead = dx * m.vx + dy * m.vy > 0;
+        if (d < t.burstRange && ahead) m.burst = Math.min(1, m.burst + dt / t.burstRise);
+        else m.burst = Math.max(0, m.burst - dt / t.burstRise);
         if (m.burst > 0) {
           // A small, late turn towards the ship, and more speed.
           const speed = Math.hypot(m.vx, m.vy), heading = Math.atan2(m.vy, m.vx);

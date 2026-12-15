@@ -7,10 +7,11 @@ import { VH, World } from '../../src/game/world';
 import { tuning } from '../../src/tuning';
 import { seeded } from './helpers';
 
-const random = seeded(12);
+let random = seeded(12);
 
 /** A world with the camera on x 1000, and a still lander there at height 0. */
 function setUp(): { world: World; missiles: Missiles; lander: Lander } {
+  random = seeded(12);
   const world = new World();
   world.camX = 1000;
   const lander = new Lander();
@@ -49,6 +50,7 @@ describe('missiles', () => {
   });
 
   it('wait a random 0.5 to 2 seconds between volleys', () => {
+    random = seeded(12);
     for (let i = 0; i < 50; i++) {
       const gap = Missiles.gap(random);
       expect(gap).toBeGreaterThanOrEqual(tuning.missiles.gapMin);
@@ -81,6 +83,8 @@ describe('missiles', () => {
     expect(lineUp(0, 0, { x: 60, y: 30 })).toBe(-1);
     expect(lineUp(0, 0, { x: missileRange() + 20, y: 0 })).toBe(-1);
     expect(lineUp(0, 0, { x: 0, y: -100 })).toBe(6);
+    // 20 pixels beside the line going up: the next missile up would touch the ship, so it counts.
+    expect(lineUp(0, 0, { x: 20, y: 100 })).toBe(2);
   });
 
   it('fire their rocket harder near the ship, and curve in a little', () => {
@@ -89,11 +93,54 @@ describe('missiles', () => {
     const right = missiles.missiles.find((m) => m.alive && m.vx > 0);
     if (!right) throw new Error('no missile going right');
     const speed = Math.hypot(right.vx, right.vy);
-    const ship = { x: 1000 + 60, y: 20, alive: true };
-    for (let i = 0; i < 15; i++) missiles.update(1 / 60, [], ship, world, random);
+    const ship = { x: 1000 + 40, y: 8, alive: true };
+    for (let i = 0; i < 7; i++) missiles.update(1 / 60, [], ship, world, random);
     expect(right.burst).toBeGreaterThan(0.5);
-    expect(Math.hypot(right.vx, right.vy)).toBeGreaterThan(speed * 1.2);
+    expect(Math.hypot(right.vx, right.vy)).toBeGreaterThan(speed * 1.03);
     expect(right.vy).toBeGreaterThan(0);
+  });
+
+  it('do not turn back once they have passed the ship', () => {
+    const { world, missiles, lander } = setUp();
+    missiles.fire(lander, false);
+    const right = missiles.missiles.find((m) => m.alive && m.vx > 0);
+    if (!right) throw new Error('no missile going right');
+    right.x = 1000 + 30;
+    const ship = { x: 1000 + 10, y: 20, alive: true };
+    for (let i = 0; i < 15; i++) missiles.update(1 / 60, [], ship, world, random);
+    expect(right.burst).toBe(0);
+    expect(right.vy).toBe(0);
+  });
+
+  it('add only a little danger with the late burst', () => {
+    // A still ship at every point near a lander. Count how often a plus or a cross hits it, with the burst and without.
+    const hits = (burst: boolean): number => {
+      const saved = tuning.missiles.burstRange;
+      // The tuning is read-only to the game; the test switches the burst off for the comparison.
+      const knobs = tuning.missiles as { burstRange: number };
+      if (!burst) knobs.burstRange = 0;
+      let n = 0;
+      for (let sx = -200; sx <= 200; sx += 8) {
+        for (let sy = -200; sy <= 200; sy += 8) {
+          for (const diagonal of [false, true]) {
+            const { world, missiles, lander } = setUp();
+            missiles.fire(lander, diagonal);
+            const ship = { x: 1000 + sx, y: sy, alive: true };
+            let hit = false;
+            for (let i = 0; i < 50 && !hit; i++) {
+              missiles.update(1 / 60, [], ship, world, random);
+              hit = missiles.touching(ship) !== null;
+            }
+            if (hit) n++;
+          }
+        }
+      }
+      knobs.burstRange = saved;
+      return n;
+    };
+    const without = hits(false), withBurst = hits(true);
+    expect(without).toBeGreaterThan(0);
+    expect(withBurst).toBeLessThanOrEqual(without * 1.1);
   });
 
   it('never fire from off screen, or with no ship', () => {

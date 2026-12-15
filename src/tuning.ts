@@ -207,13 +207,11 @@ export const tuning = {
     /** The wait between one volley and the next: at least gapMin, plus up to gapExtra. */
     gapMin: 0.5,
     gapExtra: 1.5,
-    /** "Lined up": the ship is within this distance of one of a lander's eight firing lines. */
-    lineUpWidth: 12,
     /** The late burst: how close to the ship it starts, how quickly it builds, how sharply it can turn, and its top speed as a multiple. */
-    burstRange: 70,
+    burstRange: 40,
     burstRise: 0.15,
-    burstTurn: 3,
-    burstBoost: 1.8,
+    burstTurn: 0.8,
+    burstBoost: 1.3,
     /** How far a missile reaches out to touch the ship. */
     reach: 4,
     scale: 16,
