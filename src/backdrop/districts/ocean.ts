@@ -26,15 +26,14 @@ function starship(t: number): void {
     poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
   };
   // four thrusters set deep into the back of the hull, so only their rear ends show:
-  // two big ones in the middle, and two smaller ones outside them that stay closer in
+  // two big ones in the middle, and two smaller ones outside them whose fire sits halfway along the big ones
   const THR = [
-    { y: 76, r: 15, end: 326, big: false, lit: false },
+    { y: 76, r: 15, end: 306, big: false, lit: false },
     { y: 31, r: 30, end: 348, big: true, lit: false },
     { y: -31, r: 30, end: 348, big: true, lit: true },
-    { y: -76, r: 15, end: 326, big: false, lit: true },
+    { y: -76, r: 15, end: 306, big: false, lit: true },
   ];
-  const thr = ({ y: ny, r: tr, end, big, lit }: (typeof THR)[number]): void => {
-    if (big) poly([[230, ny], [282, ny - Math.sign(ny) * 62], [306, ny - Math.sign(ny) * 62], [280, ny]], lit ? '#5A6478' : '#2A303C');
+  const thr = ({ y: ny, r: tr, end, lit }: (typeof THR)[number]): void => {
     const g = bg.createLinearGradient(0, ny - tr, 0, ny + tr);
     g.addColorStop(0, lit ? '#8A96A8' : '#4A5466');
     g.addColorStop(0.45, lit ? '#5A6478' : '#2E3542');
