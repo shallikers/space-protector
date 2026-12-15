@@ -19,58 +19,15 @@ function starship(t: number): void {
   });
   // the ship has rolled on its long axis: a mark at angle `th` round the hull (0 is the top) is seen at th + ROLL
   const ROLL = 0.55;
-  const at = (x: number, th: number): number => -top(x) * Math.cos(th + ROLL);
+  // the back of the hull flares out into a cone skirt, from X0 to its flat end at X1
+  const X0 = 228, X1 = 318, R0 = top(X0), RE = 116;
+  const rad = (x: number): number => (x <= X0 ? top(x) : R0 + ((RE - R0) * (x - X0)) / (X1 - X0));
+  const at = (x: number, th: number): number => -rad(x) * Math.cos(th + ROLL);
   /** A band painted on the hull between two angles, from x0 to x1, following its curve. */
   const band = (x0: number, x1: number, th0: number, th1: number, col: string | CanvasGradient): void => {
     const xs = Array.from({ length: 25 }, (_, i) => x0 + ((x1 - x0) * i) / 24);
     poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
   };
-  // two big thrusters side by side across the tail, turned with the hull, so the stripe runs into the gap between them.
-  // The stripe meets the tail at its centre, so the pair is centred there. Turned towards us, the near one shows
-  // lower and in front, and the far one higher and partly behind it.
-  const pairX = 262, pairY = 0, pairTurn = 0;
-  const pairFrame = (): void => {
-    bg.translate(pairX, pairY);
-    bg.rotate(pairTurn);
-  };
-  const THR = [-1, 1]
-    .map((side) => {
-      const a = side * (Math.PI / 2) + ROLL;
-      return { y: -31 * Math.cos(a) * 1.9, z: Math.sin(a), r: 30, end: 86, lit: Math.sin(a) > 0 };
-    })
-    .sort((p, q) => p.z - q.z);
-  const thr = ({ y: ny, r: tr, end, lit }: (typeof THR)[number]): void => {
-    const g = bg.createLinearGradient(0, ny - tr, 0, ny + tr);
-    g.addColorStop(0, lit ? '#8A96A8' : '#4A5466');
-    g.addColorStop(0.45, lit ? '#5A6478' : '#2E3542');
-    g.addColorStop(1, '#161A22');
-    bg.fillStyle = g;
-    bg.beginPath();
-    bg.moveTo(-62, ny - tr);
-    bg.lineTo(end - 18, ny - tr);
-    bg.lineTo(end, ny - tr * 1.15);
-    bg.lineTo(end, ny + tr * 1.15);
-    bg.lineTo(end - 18, ny + tr);
-    bg.lineTo(-62, ny + tr);
-    bg.arc(-62, ny, tr, Math.PI / 2, Math.PI * 1.5);
-    bg.fill();
-    bg.fillStyle = '#10131A';
-    bg.beginPath();
-    bg.ellipse(end, ny, tr * 0.42, tr * 1.15, 0, 0, Math.PI * 2);
-    bg.fill();
-    bg.strokeStyle = 'rgba(16,20,28,.6)';
-    bg.lineWidth = 2;
-    for (const x of [end - 44, end - 26]) {
-      bg.beginPath();
-      bg.moveTo(x, ny - tr);
-      bg.lineTo(x, ny + tr);
-      bg.stroke();
-    }
-  };
-  bg.save();
-  pairFrame();
-  THR.forEach(thr);
-  bg.restore();
   // the hull in low-poly facets, lit from the upper left
   const XS = 14, AS = 7;
   const fx = (i: number): number => -rx + (2 * rx * i) / XS;
@@ -81,10 +38,19 @@ function starship(t: number): void {
       poly([[x0, -top(x0) * Math.cos(a0)], [x1, -top(x1) * Math.cos(a0)], [x1, -top(x1) * Math.cos(a1)], [x0, -top(x0) * Math.cos(a1)]], css(mix(D, L, 0.1 + k * 0.75)));
     }
   }
+  // the cone skirt, in facets lit the same way as the hull
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < AS; j++) {
+      const a0 = (Math.PI * j) / AS, a1 = (Math.PI * (j + 1)) / AS, am = (a0 + a1) / 2;
+      const x0 = X0 + ((X1 - X0) * i) / 3, x1 = X0 + ((X1 - X0) * (i + 1)) / 3;
+      const k = Math.max(0, Math.cos(am) * 0.75 + Math.sin(am) * 0.3 - 0.2);
+      poly([[x0, -rad(x0) * Math.cos(a0)], [x1, -rad(x1) * Math.cos(a0)], [x1, -rad(x1) * Math.cos(a1)], [x0, -rad(x0) * Math.cos(a1)]], css(mix(D, L, 0.1 + k * 0.75)));
+    }
+  }
   // a deck panel, and the yellow and pink stripes, all painted on the hull and running its full length
-  band(-250, 285, -0.25, 0.25, 'rgba(74,84,102,.75)');
-  band(-112, 296, 0.42, 0.5, '#FFC21F');
-  band(-112, 296, 0.56, 0.62, '#FF4FA8');
+  band(-250, X1 - 4, -0.25, 0.25, 'rgba(74,84,102,.75)');
+  band(-112, X1, 0.42, 0.5, '#FFC21F');
+  band(-112, X1, 0.56, 0.62, '#FF4FA8');
   // the seams between the hull plates: rings round the hull and lines along it, lying on its surface
   bg.strokeStyle = 'rgba(16,20,28,.5)';
   bg.lineWidth = 1.6;
@@ -101,7 +67,7 @@ function starship(t: number): void {
   for (const th of [-0.35, 0.95, 1.55]) {
     bg.beginPath();
     for (let i = 0; i <= 30; i++) {
-      const x = -rx + (2 * rx * i) / 30, y = at(x, th);
+      const x = -rx + ((X1 + rx) * i) / 30, y = at(x, th);
       if (i) bg.lineTo(x, y);
       else bg.moveTo(x, y);
     }
@@ -135,20 +101,46 @@ function starship(t: number): void {
     bg.lineTo(x + 6, y - 34 - k * 6);
     bg.stroke();
   }
-  // the engine glows, over the hull
-  bg.save();
-  pairFrame();
-  for (const { y: ny, r: tr, end } of THR) {
-    const gx = end + tr * 0.18, g = bg.createRadialGradient(gx, ny, 0, gx, ny, tr * 1.3);
+  // the joint where the hull meets the skirt
+  bg.strokeStyle = 'rgba(16,20,28,.7)';
+  bg.lineWidth = 3;
+  bg.beginPath();
+  bg.moveTo(X0, -R0);
+  bg.lineTo(X0, R0);
+  bg.stroke();
+  // the flat end of the skirt, seen a little from behind, with a ring of thrusters set into it
+  const FACE = 0.3, face = (rho: number, phi: number): [number, number] => [X1 - Math.sin(phi + ROLL) * rho * FACE, -rho * Math.cos(phi + ROLL)];
+  bg.fillStyle = '#8A96A8';
+  bg.beginPath();
+  bg.ellipse(X1, 0, RE * FACE, RE, 0, 0, Math.PI * 2);
+  bg.fill();
+  bg.fillStyle = '#1C212C';
+  bg.beginPath();
+  bg.ellipse(X1, 0, RE * FACE * 0.9, RE * 0.9, 0, 0, Math.PI * 2);
+  bg.fill();
+  const RING = 8, rho = RE * 0.6, nr = 19;
+  const NOZ = Array.from({ length: RING }, (_, i) => face(rho, (i / RING) * Math.PI * 2));
+  glowDisc(X1 + 20, 0, RE * 1.3, 'rgba(255,120,40,A)', 0.22);
+  for (const [nx, ny] of NOZ) {
+    bg.fillStyle = '#5A6478';
+    bg.beginPath();
+    bg.ellipse(nx, ny, nr * FACE * 1.15, nr * 1.15, 0, 0, Math.PI * 2);
+    bg.fill();
+    bg.fillStyle = '#07080C';
+    bg.beginPath();
+    bg.ellipse(nx, ny, nr * FACE, nr, 0, 0, Math.PI * 2);
+    bg.fill();
+  }
+  for (const [nx, ny] of NOZ) {
+    const g = bg.createRadialGradient(nx + 3, ny, 0, nx + 3, ny, nr * 0.95);
     g.addColorStop(0, 'rgba(255,245,210,.95)');
-    g.addColorStop(0.35, 'rgba(255,150,50,.85)');
+    g.addColorStop(0.45, 'rgba(255,150,50,.75)');
     g.addColorStop(1, 'rgba(255,90,20,0)');
     bg.fillStyle = g;
     bg.beginPath();
-    bg.ellipse(gx, ny, tr * 1.2, tr * 1.15, 0, 0, Math.PI * 2);
+    bg.ellipse(nx + 3, ny, nr * 0.75, nr * 0.95, 0, 0, Math.PI * 2);
     bg.fill();
   }
-  bg.restore();
   // a row of windows along the hull, some lit and some dark
   for (let i = 0; i < 12; i++) {
     const x = -80 + i * 28, y = at(x, 0.82), f = top(x) / ry;
