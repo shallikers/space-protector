@@ -224,6 +224,8 @@ export const tuning = {
     sweepTime: 7,
     /** The share of each sweep spent speeding up, and again slowing down. The middle cruises at a steady top speed. */
     sweepRamp: 0.3,
+    /** How the speed builds in each ramp. 1 is a straight line. Higher picks up quicker, then eases into top speed. */
+    sweepPickup: 2,
     /** The time between far blasts behind the title letters, at least, plus up to the extra. */
     homeBlastEvery: 1,
     homeBlastExtra: 0.8,
