@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { Play } from '../game/Play';
 import type { Shell } from '../game/Shell';
-import { GROUND_Y, rel, VH, VW, type World } from '../game/world';
+import { rel, VH, VW, type World } from '../game/world';
 import { morseOn } from '../game/invaders';
 import { tuning } from '../tuning';
 import { glowMat } from './materials';
@@ -30,7 +30,9 @@ import {
   makeLander,
   makeMan,
   makeShip,
+  CHUTE_HEIGHT,
 } from './models';
+import type { Man } from '../game/men';
 
 /** The letters of GAME OVER, with a gap between the words. */
 const GAME_OVER = 'GAME OVER';
@@ -69,6 +71,8 @@ export class PlayView {
   readonly #shieldFill: THREE.MeshBasicMaterial;
   readonly #shieldEdge: THREE.MeshBasicMaterial;
   readonly #over: OverLetter[];
+  /** Each man's turn towards the way he faces, eased so he never snaps round. */
+  readonly #manTurn: number[] = [];
   #menColours: readonly [number, number] | null = null;
 
   constructor(scene: THREE.Scene, private readonly play: Play, private readonly shell: Shell, private readonly world: World) {
@@ -211,9 +215,8 @@ export class PlayView {
       const m = this.#men[i];
       if (!m) return;
       m.root.visible = true;
-      place(m.root, man.x, GROUND_Y - 10, 30);
-      m.arm.rotation.z = -2.4 + Math.sin(man.phase * 6) * 0.5;
-      m.root.rotation.y = Math.sin(man.phase * 0.4) * 0.8;
+      place(m.root, man.x, man.y - 10, 30);
+      this.#poseMan(man, m, i, realDt);
     });
     shell.title.forEach((letter, i) => {
       const m = this.#title[i];
@@ -252,6 +255,69 @@ export class PlayView {
 
     this.#flashT = Math.max(0, this.#flashT - realDt);
     this.#flash.material.opacity = Math.min(0.7, this.#flashT * 1.6);
+  }
+
+  /**
+   * A man's pose. Falling, arms and legs spread. Under the parachute, arms up
+   * holding the lines and legs dangling. Landing, knees bent while the
+   * parachute crumples and fades. On the ground, walking or waving.
+   */
+  #poseMan(man: Man, m: ManModel, i: number, realDt: number): void {
+    const t = tuning.men, p = man.phase;
+    let armL = 0.12, armR = -0.12, legL = 0, legR = 0, swing = 0, squash = 1, sway = 0, face = man.facing * 0.9;
+    if (man.state === 'dropping') {
+      face = 0;
+      if (man.chute <= 0) {
+        // Free fall: spread out, wobbling.
+        armL = -1.3 + Math.sin(p * 9) * 0.15;
+        armR = 1.3 - Math.sin(p * 9) * 0.15;
+        legL = -0.35;
+        legR = 0.35;
+        sway = Math.sin(p * 5) * 0.12;
+      } else {
+        // Holding the lines, legs dangling, swinging under the canopy.
+        armL = -2.85;
+        armR = 2.85;
+        legL = Math.sin(p * 3.1) * 0.12;
+        legR = -Math.sin(p * 2.7) * 0.12;
+        swing = Math.sin(p * 3) * 0.25;
+        sway = Math.sin(p * 1.8) * 0.18 * man.chute;
+      }
+    } else if (man.state === 'landing') {
+      face = 0;
+      const bend = 1 - Math.min(1, man.t / t.landTime);
+      squash = 1 - 0.28 * bend;
+      legL = -0.35 * bend;
+      legR = 0.35 * bend;
+      armL = 0.12 - 0.6 * bend;
+      armR = -0.12 + 0.6 * bend;
+    } else if (man.wave > 0) {
+      face = 0;
+      armR = 2.6 + Math.sin(p * 9) * 0.45;
+    } else {
+      // Walking: legs and arms swing forwards and back.
+      swing = Math.sin(p * 7);
+    }
+    m.armL.rotation.set(man.state === 'walking' && man.wave <= 0 ? -swing * 0.45 : 0, 0, armL);
+    m.armR.rotation.set(man.state === 'walking' && man.wave <= 0 ? swing * 0.45 : 0, 0, armR);
+    m.legL.rotation.set(man.state === 'walking' && man.wave <= 0 ? swing * 0.5 : swing, 0, legL);
+    m.legR.rotation.set(man.state === 'walking' && man.wave <= 0 ? -swing * 0.5 : -swing, 0, legR);
+    m.figure.scale.y = squash;
+    m.hang.rotation.z = sway;
+    // Turn smoothly towards the way he faces: three-quarters on when walking, to the front otherwise.
+    const turn = this.#manTurn[i] ?? 0;
+    this.#manTurn[i] = turn + (face - turn) * Math.min(1, realDt * 6);
+    m.root.rotation.y = this.#manTurn[i] ?? 0;
+
+    // The parachute: packed in free fall, popping open, then crumpling and fading after landing.
+    const crumple = man.state === 'dropping' ? 0 : Math.min(1, man.landed / t.crumpleTime);
+    m.chute.visible = man.chute > 0 && crumple < 1;
+    if (!m.chute.visible) return;
+    const open = man.chute, pop = open < 1 ? open * (1.15 - 0.15 * open) : 1;
+    m.chute.scale.set(pop * (1 + crumple * 0.3), Math.max(0.08, pop * (1 - crumple * 0.9)), pop * (1 + crumple * 0.3));
+    m.chute.position.set(crumple * 0.9, -crumple * (CHUTE_HEIGHT - 0.25), 0);
+    m.chute.rotation.z = -crumple * 1.1;
+    for (const mt of m.chuteMats) mt.opacity = (mt instanceof THREE.LineBasicMaterial ? 0.8 : 1) * (1 - crumple);
   }
 
   /** Full while the ship flies in, then fading over the shield's last seconds, flickering as it goes. */

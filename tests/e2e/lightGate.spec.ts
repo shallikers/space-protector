@@ -19,6 +19,7 @@ interface Snapshot {
   ships: number;
   bombs: number;
   shipAlive: boolean;
+  menDropping: number;
   frames: number;
   stageScale: number;
 }
@@ -87,6 +88,9 @@ test('a short game: start, fly, fire, smart bomb, then home', async ({ page }) =
   expect(start.theme).toBe('valley');
   expect(start.level).toBe(1);
   expect(start.landersAlive).toBeGreaterThan(0);
+  // The men parachute in, and are all down before long.
+  expect(start.menDropping).toBeGreaterThan(0);
+  await expect.poll(async () => (await snapshot(page)).menDropping, { timeout: 8000 }).toBe(0);
 
   // Wait out the fly-in, then thrust, climb, fire and turn round.
   await page.waitForTimeout(1400);

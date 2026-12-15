@@ -156,38 +156,82 @@ export function makeDart(): DartModel {
 
 export interface ManModel {
   root: THREE.Group;
-  /** The waving arm. */
-  arm: THREE.Group;
+  /** Hangs from the parachute: it swings, and the man hangs below it. */
+  hang: THREE.Group;
+  /** The man himself, below the parachute. It squashes when his knees bend. */
+  figure: THREE.Group;
+  /** Hinges at the shoulders and hips. They turn about z to swing to the sides, and about x to swing forwards. */
+  armL: THREE.Group;
+  armR: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
+  chute: THREE.Group;
+  /** The parachute's own materials, so it can fade out after landing. */
+  chuteMats: THREE.Material[];
   /** The body and limb materials, recoloured by theme. */
   body: THREE.MeshStandardMaterial;
   limbs: THREE.MeshStandardMaterial;
 }
 
+/** The height of the parachute's canopy above his feet, in model units. */
+export const CHUTE_HEIGHT = 2.7;
+
 export function makeMan(): ManModel {
-  const g = new THREE.Group();
+  const root = new THREE.Group();
+  const hang = new THREE.Group();
+  hang.position.y = CHUTE_HEIGHT;
+  root.add(hang);
+  const figure = new THREE.Group();
+  figure.position.y = -CHUTE_HEIGHT;
+  hang.add(figure);
   const c = mat(0xffe08a), d = mat(0xb8964a);
   const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), c);
   head.position.y = 1.15;
-  g.add(head);
+  figure.add(head);
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.24), c);
   torso.position.y = 0.72;
-  g.add(torso);
-  for (const x of [-0.12, 0.12]) {
-    const l = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.16), d);
-    l.position.set(x, 0.22, 0);
-    g.add(l);
+  figure.add(torso);
+  /** A limb hanging down from a hinge. */
+  const limb = (x: number, y: number, w: number, h: number, depth: number): THREE.Group => {
+    const hinge = new THREE.Group();
+    hinge.position.set(x, y, 0);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), d);
+    m.position.y = -h / 2;
+    hinge.add(m);
+    figure.add(hinge);
+    return hinge;
+  };
+  const legL = limb(-0.12, 0.47, 0.14, 0.5, 0.16);
+  const legR = limb(0.12, 0.47, 0.14, 0.5, 0.16);
+  const armL = limb(-0.27, 0.95, 0.12, 0.48, 0.14);
+  const armR = limb(0.27, 0.95, 0.12, 0.48, 0.14);
+
+  // The parachute: a low-poly canopy in yellow and purple panels, with four lines down to his hands.
+  const chute = new THREE.Group();
+  const canopyGeo = new THREE.SphereGeometry(1, 8, 2, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed();
+  const colours: number[] = [];
+  const yellow = new THREE.Color(0xffc21f), purple = new THREE.Color(0x8a4fd8);
+  const pos = canopyGeo.getAttribute('position');
+  for (let i = 0; i < pos.count; i += 3) {
+    // Each panel takes its colour from the angle round the canopy at its middle.
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    const panel = Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 8) % 2;
+    const col = panel ? yellow : purple;
+    for (let k = 0; k < 3; k++) colours.push(col.r, col.g, col.b);
   }
-  const la = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.14), d);
-  la.position.set(-0.3, 0.7, 0);
-  la.rotation.z = -0.15;
-  g.add(la);
-  const arm = new THREE.Group();
-  arm.position.set(0.25, 0.95, 0);
-  const ra = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.14), d);
-  ra.position.y = 0.22;
-  arm.add(ra);
-  g.add(arm);
-  return { root: g, arm, body: c, limbs: d };
+  canopyGeo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  const canopyMat = mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide, transparent: true });
+  const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+  canopy.scale.set(1.15, 0.55, 1.15);
+  chute.add(canopy);
+  const linePts: number[] = [];
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) linePts.push(x * 1.1, 0, z * 1.1, x * 0.15, -CHUTE_HEIGHT + 1.45, z * 0.08);
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.8 });
+  chute.add(new THREE.LineSegments(lineGeo, lineMat));
+  hang.add(chute);
+  return { root, hang, figure, armL, armR, legL, legR, chute, chuteMats: [canopyMat, lineMat], body: c, limbs: d };
 }
 
 export interface DynamiteModel {

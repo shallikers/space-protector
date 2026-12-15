@@ -167,6 +167,24 @@ export const tuning = {
     scale: 16,
     /** How far each man is jittered from an even spread. */
     jitter: 300,
+    /** Parachuting in: how far above the top of the view they start, and the spread of heights. */
+    dropFrom: 20,
+    dropSpread: 70,
+    /** They fall fast, then the parachute opens this high above the ground and they float down slowly. */
+    fallSpeed: 600,
+    openHeight: 70,
+    floatSpeed: 80,
+    /** How long the parachute takes to open, how long his knees stay bent on landing, and how long the parachute takes to crumple and fade. */
+    chuteOpenTime: 0.25,
+    landTime: 0.45,
+    crumpleTime: 0.9,
+    /** On the ground: walking speed, and the time between turns, at least, plus up to the extra. */
+    walkSpeed: 14,
+    turnMin: 3,
+    turnExtra: 6,
+    /** He waves when the ship passes this close, for this long. */
+    waveReach: 160,
+    waveTime: 1.6,
   },
 
   smartBombs: 3,
