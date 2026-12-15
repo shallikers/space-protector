@@ -114,7 +114,8 @@ export class InputLayer {
 
   readonly #onPointerDown = (event: Event): void => {
     const pointer = event as PointerEvent;
-    if (pointer.isPrimary === false || !this.#surface) return;
+    // Only the main button counts, so a right-click does not change the theme. A touch reports button 0.
+    if (pointer.isPrimary === false || pointer.button !== 0 || !this.#surface) return;
     const { x, y } = this.#surface.toDesign(pointer.clientX, pointer.clientY);
     const zone = zoneAt(this.#tapZones, x, y);
     if (zone >= 0) this.#menuPick = zone;

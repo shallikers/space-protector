@@ -25,7 +25,10 @@ export interface StageCanvases {
 }
 
 export class Stage implements PointerSurface {
-  readonly element: HTMLDivElement;
+  /** The whole screen. Taps anywhere on it, side bars included, reach the input layer. */
+  readonly element: HTMLElement;
+  /** The 1280 by 720 stage itself. */
+  readonly stage: HTMLDivElement;
   readonly canvases: StageCanvases;
 
   constructor(root: HTMLElement) {
@@ -34,7 +37,8 @@ export class Stage implements PointerSurface {
     stage.setAttribute('role', 'application');
     stage.setAttribute('aria-label', 'Space Protector. Use the keyboard to play. Tap the menu to choose, or tap elsewhere for the next theme.');
     root.append(stage);
-    this.element = stage;
+    this.element = root;
+    this.stage = stage;
     const make = (id: string, w: number, h: number): HTMLCanvasElement => {
       const c = document.createElement('canvas');
       c.id = id;
@@ -55,20 +59,25 @@ export class Stage implements PointerSurface {
     this.canvases.con.style.top = `${CONSOLE_Y}px`;
     this.fit();
     window.addEventListener('resize', () => this.fit());
+    window.visualViewport?.addEventListener('resize', () => this.fit());
   }
 
-  /** The scale that fits the stage inside the window. */
+  /** The scale that fits the stage inside the screen frame. */
   get scale(): number {
-    return Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    return Math.min(this.element.clientWidth / STAGE_W, this.element.clientHeight / STAGE_H);
   }
 
+  /** Scales the stage and centres it in the frame. The frame clips it, so the page never overflows. */
   fit(): void {
-    this.element.style.transform = `scale(${this.scale}) translate(-50%,-50%)`;
+    const s = this.scale;
+    const x = (this.element.clientWidth - STAGE_W * s) / 2;
+    const y = (this.element.clientHeight - STAGE_H * s) / 2;
+    this.stage.style.transform = `translate(${x}px,${y}px) scale(${s})`;
   }
 
   /** Turns a point on the page into design pixels on the stage. */
   toDesign(clientX: number, clientY: number): { x: number; y: number } {
-    const r = this.element.getBoundingClientRect();
+    const r = this.stage.getBoundingClientRect();
     return { x: ((clientX - r.left) / r.width) * STAGE_W, y: ((clientY - r.top) / r.height) * STAGE_H };
   }
 
@@ -77,6 +86,6 @@ export class Stage implements PointerSurface {
     const note = document.createElement('div');
     note.id = 'fail';
     note.textContent = message;
-    this.element.append(note);
+    this.stage.append(note);
   }
 }

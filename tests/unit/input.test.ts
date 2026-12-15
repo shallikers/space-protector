@@ -16,13 +16,13 @@ function fakeWindow(): { target: Window; key: (type: 'keydown' | 'keyup', code: 
 }
 
 /** A stand-in for the stage: taps arrive already in design pixels. */
-function fakeSurface(): { surface: PointerSurface; tap: (x: number, y: number) => void } {
+function fakeSurface(): { surface: PointerSurface; tap: (x: number, y: number, button?: number) => void } {
   const element = new EventTarget();
   return {
     surface: { element, toDesign: (x, y) => ({ x, y }) },
-    tap: (x, y) => {
+    tap: (x, y, button = 0) => {
       const event = new Event('pointerdown');
-      Object.assign(event, { clientX: x, clientY: y, isPrimary: true });
+      Object.assign(event, { clientX: x, clientY: y, isPrimary: true, button });
       element.dispatchEvent(event);
     },
   };
@@ -87,6 +87,14 @@ describe('the input layer', () => {
     input.setTapZones([]);
     s.tap(150, 110);
     expect(input.poll().pressed('nextTheme')).toBe(true);
+  });
+
+  it('ignores clicks with any button but the main one', () => {
+    const w = fakeWindow();
+    const s = fakeSurface();
+    const input = new InputLayer('planetoid', w.target, s.surface);
+    s.tap(20, 20, 2);
+    expect(input.poll().pressed('nextTheme')).toBe(false);
   });
 
   it('finds the zone a point falls in', () => {

@@ -9,10 +9,18 @@ body {
 * {
   box-sizing: border-box;
 }
+/* The screen frame: fixed to the visible screen, and it clips, so the page never grows. */
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
 #stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: 0;
+  top: 0;
   width: 1280px;
   height: 720px;
   transform-origin: 0 0;

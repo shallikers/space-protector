@@ -126,8 +126,15 @@ test.describe('on a phone, held sideways', () => {
 
   test('tapping the title menu acts on it, and tapping elsewhere steps the theme', async ({ page }) => {
     const errors = await open(page);
-    // The stage scales down to fit the phone's screen.
+    // The stage scales down to fit the phone's screen, and all of it is on the screen.
     expect((await snapshot(page)).stageScale).toBeCloseTo(412 / 720, 2);
+    const box = await page.locator('#stage').boundingBox();
+    if (!box) throw new Error('The stage is not on the page');
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(-0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(915.5);
+    expect(box.y + box.height).toBeLessThanOrEqual(412.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(915);
 
     // A tap skips the splash screen.
     const blank = await pagePoint(page, 640, 120);
@@ -140,7 +147,8 @@ test.describe('on a phone, held sideways', () => {
     const stepped = await snapshot(page);
     expect(stepped.themeName).toBe('Alien Ocean');
     expect(stepped.themeNote).toBeGreaterThan(0);
-    await page.touchscreen.tap(blank.x, blank.y);
+    // A tap on the black side bar, off the stage, steps the theme too.
+    await page.touchscreen.tap(box.x / 2, 200);
     await expect.poll(async () => (await snapshot(page)).theme).toBe('glass');
 
     // Tapping a menu item selects it and acts on it, like Enter.

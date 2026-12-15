@@ -99,15 +99,44 @@ describe('the shell', () => {
     expect(new Set(seen).size).toBe(seen.length);
   });
 
-  it('moves the theme along when a level starts', () => {
+  it('moves the theme along the line-up every three levels, through real level clears', () => {
     const { shell, play } = setUp();
     toHome(shell);
     shell.update(1 / 60, frame({ menuPick: 0 }));
-    play.levelStarted.emit(2);
+    expect(shell.mode).toBe('play');
+    const clearLevel = (): void => {
+      for (const l of play.landers) l.alive = false;
+      for (const e of play.eggs) e.alive = false;
+      play.swarm.clear();
+      for (let t = 0; t < tuning.game.levelPause + 0.2; t += 0.1) shell.update(0.1, frame());
+    };
+    const started: number[] = [];
+    play.levelStarted.connect((level) => started.push(level));
+    clearLevel();
+    expect(play.score.level).toBe(2);
+    expect(play.landers.some((l) => l.alive)).toBe(true);
     expect(shell.theme).toBe('valley');
-    play.levelStarted.emit(4);
+    clearLevel();
+    clearLevel();
+    expect(started).toEqual([2, 3, 4]);
     expect(shell.theme).toBe('ocean');
     expect(shell.message?.text).toBe('LEVEL 04');
+  });
+
+  it('keeps a theme the player picked until the line-up next moves', () => {
+    const { shell, play } = setUp();
+    toHome(shell);
+    shell.update(1 / 60, frame({ menuPick: 0 }));
+    shell.update(1 / 60, frame({ pressed: ['nextTheme'] }));
+    expect(shell.theme).toBe('ocean');
+    play.levelStarted.emit(2);
+    expect(shell.theme).toBe('ocean');
+    shell.update(1 / 60, frame({ pressed: ['nextTheme'] }));
+    expect(shell.theme).toBe('glass');
+    play.levelStarted.emit(4);
+    expect(shell.theme).toBe('ocean');
+    play.levelStarted.emit(7);
+    expect(shell.theme).toBe('glass');
   });
 
   it('goes home on Escape and keeps the high score', () => {

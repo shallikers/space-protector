@@ -100,8 +100,11 @@ export class Shell {
       // A blocked store: start from the default high score.
     }
     play.levelStarted.connect((level) => {
-      const theme = themeForLevel(level, tuning.game.levelsPerTheme);
-      if (theme !== this.theme) this.setTheme(theme);
+      // The theme moves only where the line-up moves, every few levels. Between those
+      // levels, a theme the player picked with a tap or T stays.
+      const per = tuning.game.levelsPerTheme;
+      const theme = themeForLevel(level, per);
+      if (theme !== themeForLevel(level - 1, per) && theme !== this.theme) this.setTheme(theme);
       this.message = { text: `LEVEL ${pad(level, 2)}`, sub: `HIGH ${pad(play.score.high, 6)}`, time: tuning.shell.levelMessage };
     });
     // The splash screen starts with the title screen's field, but no title letters.
