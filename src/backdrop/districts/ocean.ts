@@ -25,17 +25,19 @@ function starship(t: number): void {
     const xs = Array.from({ length: 25 }, (_, i) => x0 + ((x1 - x0) * i) / 24);
     poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
   };
-  // four thrusters set deep into the back of the hull, in a diamond that turns with the hull:
-  // the big ones on the ship's left and right, the small ones above and below, their fire halfway along the big ones.
-  // Each sits at an angle round the tail, so it is drawn far side first and the near ones overlap the far ones.
-  const THR = [
-    { th: Math.PI / 2, d: 56, r: 30, end: 348 },
-    { th: -Math.PI / 2, d: 56, r: 30, end: 348 },
-    { th: 0, d: 70, r: 15, end: 306 },
-    { th: Math.PI, d: 70, r: 15, end: 306 },
-  ]
-    // we see the tail a little from behind, so near thrusters reach a little further back and far ones a little less
-    .map(({ th, d, r, end }) => ({ y: -d * Math.cos(th + ROLL), z: Math.sin(th + ROLL), r, end: end + Math.sin(th + ROLL) * 26, lit: Math.sin(th + ROLL) > 0 }))
+  // two big thrusters side by side across the tail, turned with the hull, so the stripe runs into the gap between them.
+  // The stripe meets the tail at its centre, so the pair is centred there. Turned towards us, the near one shows
+  // lower and in front, and the far one higher and partly behind it.
+  const pairX = 262, pairY = 0, pairTurn = 0;
+  const pairFrame = (): void => {
+    bg.translate(pairX, pairY);
+    bg.rotate(pairTurn);
+  };
+  const THR = [-1, 1]
+    .map((side) => {
+      const a = side * (Math.PI / 2) + ROLL;
+      return { y: -31 * Math.cos(a) * 1.9, z: Math.sin(a), r: 30, end: 86, lit: Math.sin(a) > 0 };
+    })
     .sort((p, q) => p.z - q.z);
   const thr = ({ y: ny, r: tr, end, lit }: (typeof THR)[number]): void => {
     const g = bg.createLinearGradient(0, ny - tr, 0, ny + tr);
@@ -44,13 +46,13 @@ function starship(t: number): void {
     g.addColorStop(1, '#161A22');
     bg.fillStyle = g;
     bg.beginPath();
-    bg.moveTo(200, ny - tr);
+    bg.moveTo(-62, ny - tr);
     bg.lineTo(end - 18, ny - tr);
     bg.lineTo(end, ny - tr * 1.15);
     bg.lineTo(end, ny + tr * 1.15);
     bg.lineTo(end - 18, ny + tr);
-    bg.lineTo(200, ny + tr);
-    bg.arc(200, ny, tr, Math.PI / 2, Math.PI * 1.5);
+    bg.lineTo(-62, ny + tr);
+    bg.arc(-62, ny, tr, Math.PI / 2, Math.PI * 1.5);
     bg.fill();
     bg.fillStyle = '#10131A';
     bg.beginPath();
@@ -65,7 +67,10 @@ function starship(t: number): void {
       bg.stroke();
     }
   };
+  bg.save();
+  pairFrame();
   THR.forEach(thr);
+  bg.restore();
   // the hull in low-poly facets, lit from the upper left
   const XS = 14, AS = 7;
   const fx = (i: number): number => -rx + (2 * rx * i) / XS;
@@ -131,6 +136,8 @@ function starship(t: number): void {
     bg.stroke();
   }
   // the engine glows, over the hull
+  bg.save();
+  pairFrame();
   for (const { y: ny, r: tr, end } of THR) {
     const gx = end + tr * 0.18, g = bg.createRadialGradient(gx, ny, 0, gx, ny, tr * 1.3);
     g.addColorStop(0, 'rgba(255,245,210,.95)');
@@ -141,6 +148,7 @@ function starship(t: number): void {
     bg.ellipse(gx, ny, tr * 1.2, tr * 1.15, 0, 0, Math.PI * 2);
     bg.fill();
   }
+  bg.restore();
   // a row of windows along the hull, some lit and some dark
   for (let i = 0; i < 12; i++) {
     const x = -80 + i * 28, y = at(x, 0.82), f = top(x) / ry;
