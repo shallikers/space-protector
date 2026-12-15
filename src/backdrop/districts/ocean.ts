@@ -4,20 +4,26 @@ import type { District } from './district';
 
 function starship(t: number): void {
   bg.save();
-  bg.scale(1.25, 1.25);
-  bg.translate(20, -36);
+  bg.scale(1.6, 1.6);
+  bg.translate(20, -40);
   bg.rotate(-0.68);
-  const rx = 300, ry = 70, N = 22, L = hex('#8A96A8'), D = hex('#161A22');
+  // an egg-shaped hull: blunt and wide at the engine end, tapering to the nose in the sea
+  const rx = 300, ry = 125, egg = 0.28, N = 28, L = hex('#8A96A8'), D = hex('#161A22');
   const P = Array.from({ length: N }, (_, i) => {
     const a = (i / N) * Math.PI * 2;
-    return [Math.cos(a) * rx, Math.sin(a) * ry, a] as const;
+    return [Math.cos(a) * rx, Math.sin(a) * ry * (1 + egg * Math.cos(a)), a] as const;
   });
   const I = P.map(([x, y]) => [x * 0.6 + 10, y * 0.45 - ry * 0.2] as const);
-  for (const s of [-1, 1]) poly([[150, s * ry * 0.7], [250, s * ry * 1.9], [292, s * ry * 1.9], [230, s * ry * 0.6]], s < 0 ? '#5A6478' : '#2A303C');
+  // the thrusters keep their size: they sit out at the hull's side, where the egg is widest
+  const side = ry * (1 + egg * 0.6) * 0.8 - 70 * 0.7;
   for (const s of [-1, 1]) {
-    const ny = s * ry * 1.35;
+    const o = s * side;
+    poly([[150, o + s * 70 * 0.7], [250, o + s * 70 * 1.9], [292, o + s * 70 * 1.9], [230, o + s * 70 * 0.6]], s < 0 ? '#5A6478' : '#2A303C');
+  }
+  for (const s of [-1, 1]) {
+    const o = s * side, ny = o + s * 70 * 1.35;
     poly([[170, ny - 22], [330, ny - 26], [340, ny], [330, ny + 26], [170, ny + 22]], s < 0 ? '#4E586A' : '#262C38');
-    poly([[190, s * ry * 0.7], [200, ny - s * 18], [214, ny - s * 18], [206, s * ry * 0.7]], '#3A4250');
+    poly([[190, o + s * 70 * 0.7], [200, ny - s * 18], [214, ny - s * 18], [206, o + s * 70 * 0.7]], '#3A4250');
     const g = bg.createRadialGradient(346, ny, 0, 346, ny, 40);
     g.addColorStop(0, 'rgba(255,245,210,.95)');
     g.addColorStop(0.35, 'rgba(255,150,50,.85)');
@@ -33,22 +39,25 @@ function starship(t: number): void {
     poly([pi, pj, pick(I, j), pick(I, i)], css(mix(D, L, 0.12 + k * 0.8)));
   }
   poly(I, '#4A5466');
-  for (let i = -3; i <= 3; i++) {
+  const top = (x: number): number => ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) * (1 + (egg * x) / rx);
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 56;
     bg.strokeStyle = 'rgba(16,20,28,.55)';
     bg.lineWidth = 2;
     bg.beginPath();
-    bg.moveTo(i * 64, -ry * 0.66);
-    bg.lineTo(i * 64 + 6, ry * 0.4);
+    bg.moveTo(x, -top(x) * 0.66);
+    bg.lineTo(x + 6, top(x) * 0.4);
     bg.stroke();
   }
-  poly([[-120, -ry * 0.62], [200, -ry * 0.74], [200, -ry * 0.66], [-120, -ry * 0.54]], '#FFC21F');
-  poly([[-120, -ry * 0.46], [200, -ry * 0.58], [200, -ry * 0.53], [-120, -ry * 0.41]], '#FF4FA8');
+  poly([[-160, -top(-160) * 0.62], [220, -top(220) * 0.74], [220, -top(220) * 0.68], [-160, -top(-160) * 0.55]], '#FFC21F');
+  poly([[-160, -top(-160) * 0.47], [220, -top(220) * 0.6], [220, -top(220) * 0.56], [-160, -top(-160) * 0.42]], '#FF4FA8');
   for (let k = 0; k < 4; k++) {
+    const x = 40 + k * 18;
     bg.strokeStyle = '#8A94A4';
     bg.lineWidth = 1.5;
     bg.beginPath();
-    bg.moveTo(40 + k * 18, -ry * 0.8);
-    bg.lineTo(46 + k * 18, -ry * 0.8 - 34 - k * 6);
+    bg.moveTo(x, -top(x) * 0.8);
+    bg.lineTo(x + 6, -top(x) * 0.8 - 34 - k * 6);
     bg.stroke();
   }
   const sc = bg.createLinearGradient(-rx, 0, -rx * 0.2, 0);
@@ -56,7 +65,8 @@ function starship(t: number): void {
   sc.addColorStop(1, 'rgba(20,10,6,0)');
   bg.fillStyle = sc;
   bg.beginPath();
-  bg.ellipse(0, 0, rx, ry, 0, Math.PI * 0.5, Math.PI * 1.5);
+  P.forEach(([x, y], i) => (i ? bg.lineTo(x, y) : bg.moveTo(x, y)));
+  bg.closePath();
   bg.fill();
   bg.restore();
   glowDisc(-60, 0, 90, 'rgba(255,140,60,A)', 0.4);
@@ -73,7 +83,7 @@ function starship(t: number): void {
   wg.addColorStop(0, 'rgba(6,40,52,.88)');
   wg.addColorStop(1, 'rgba(2,14,22,.96)');
   bg.fillStyle = wg;
-  bg.fillRect(-460, 3, 920, 60);
+  bg.fillRect(-560, 3, 1120, 60);
 }
 
 /** A small boat bobbing at x, with a light on its mast. */
