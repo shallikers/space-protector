@@ -36,7 +36,6 @@ export class Lander implements Target {
   xd = 0;
   t = 0;
   vx = 0;
-  readonly seed: number;
   /** The heights the path passes through: the one before, the one just left, the one ahead and the one after. */
   readonly knots: [number, number, number, number] = [0, 0, 0, 0];
   /** The length along the world from one height to the next, and how far along it the lander is. */
@@ -47,10 +46,6 @@ export class Lander implements Target {
   oy = 0;
   pvx = 0;
   pvy = 0;
-
-  constructor(random: Random) {
-    this.seed = random() * 10;
-  }
 
   get hitX(): number {
     return this.xd;
@@ -97,8 +92,10 @@ export class Lander implements Target {
     const damp = Math.exp(-l.steerDamping * dt);
     this.pvx = (this.pvx + (pushX - this.ox * l.steerSpring) * dt) * damp;
     this.pvy = (this.pvy + (pushY - this.oy * l.steerSpring) * dt) * damp;
-    this.ox += this.pvx * dt;
-    this.oy += this.pvy * dt;
+    // The push never takes it further than steerReach from its path.
+    const r = l.steerReach;
+    this.ox = Math.max(-r, Math.min(r, this.ox + this.pvx * dt));
+    this.oy = Math.max(-r, Math.min(r, this.oy + this.pvy * dt));
     this.#place();
   }
 
@@ -120,29 +117,45 @@ export class Lander implements Target {
   }
 }
 
+/** Something the landers steer round. */
+interface Obstacle {
+  alive: boolean;
+  readonly hitX: number;
+  y: number;
+}
+
 /**
- * The flock's steering: each lander is pushed away from any other lander or
- * egg that comes within sight, harder the closer it is.
+ * The flock's steering: each lander is pushed away from any other lander,
+ * egg or dart that comes within sight, harder the closer it is.
  */
-export function steerLanders(landers: readonly Lander[], others: ReadonlyArray<{ alive: boolean; hitX: number; y: number }>, dt: number, random: Random): void {
-  const l = tuning.landers;
+export function steerLanders(landers: readonly Lander[], others: ReadonlyArray<readonly Obstacle[]>, dt: number, random: Random): void {
   for (const a of landers) {
     if (!a.alive) continue;
-    let px = 0, py = 0;
-    const away = (o: { alive: boolean; hitX: number; y: number }): void => {
-      if (o === a || !o.alive) return;
-      const dx = rel(a.xd, o.hitX), dy = a.y - o.y, d = Math.hypot(dx, dy);
-      if (d >= l.sight) return;
-      const k = (l.steer * (l.sight - d)) / l.sight / Math.max(d, 1);
-      // Two exactly on top of each other: push one up.
-      if (d < 1) py += l.steer;
-      px += dx * k;
-      py += dy * k;
-    };
-    for (const o of landers) away(o);
-    for (const o of others) away(o);
-    a.update(dt, random, px, py);
+    push.x = 0;
+    push.y = 0;
+    for (const o of landers) pushAway(a, o);
+    for (const group of others) for (const o of group) pushAway(a, o);
+    a.update(dt, random, push.x, push.y);
   }
+}
+
+/** This step's push, reused so the loop creates nothing. */
+const push = { x: 0, y: 0 };
+
+/** Adds the push on lander `a` away from `o`, if `o` is within sight. */
+function pushAway(a: Lander, o: Obstacle): void {
+  const l = tuning.landers;
+  if (o === a || !o.alive) return;
+  const dx = rel(a.xd, o.hitX), dy = a.y - o.y, d = Math.hypot(dx, dy);
+  if (d >= l.sight) return;
+  // Two exactly on top of each other: push one up.
+  if (d < 1) {
+    push.y += l.steer;
+    return;
+  }
+  const k = (l.steer * (l.sight - d)) / l.sight / d;
+  push.x += dx * k;
+  push.y += dy * k;
 }
 
 /** The Morse code for the letters the egg lights spell. */

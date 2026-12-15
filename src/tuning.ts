@@ -123,11 +123,12 @@ export const tuning = {
     /** The lowest they fly above the ground line, and the gap kept below the top of the view. */
     minHeight: 60,
     topGap: 40,
-    /** Flocking: how far a lander sees its neighbours, how hard it steers away, and the spring and damping that bring it back to its path. */
+    /** Flocking: how far a lander sees its neighbours, how hard it steers away, the spring and damping that bring it back to its path, and the furthest it is ever pushed off it. */
     sight: 110,
-    steer: 2600,
-    steerSpring: 4,
-    steerDamping: 3,
+    steer: 900,
+    steerSpring: 8,
+    steerDamping: 4.5,
+    steerReach: 120,
     scale: 19,
   },
 

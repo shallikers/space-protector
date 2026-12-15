@@ -176,7 +176,7 @@ export class SpaceProtector {
     if (this.shell.mode !== 'play' || !ship.alive || !lander) return;
     ship.shield = 0;
     ship.flyIn = 0;
-    Object.assign(lander, { alive: true, x: ship.x, xd: ship.x, y: ship.y, baseY: ship.y, vx: 0 });
+    Object.assign(lander, { alive: true, x: ship.x, xd: ship.x, y: ship.y, vx: 0 });
     this.play.checkHits();
   }
 

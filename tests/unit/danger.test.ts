@@ -28,7 +28,7 @@ function setUp(): { world: World; play: Play; shell: Shell; store: ReturnType<ty
 function ram(play: Play): void {
   const lander = play.landers[0];
   if (!lander) throw new Error('no landers');
-  Object.assign(lander, { alive: true, x: play.ship.x, xd: play.ship.x, y: play.ship.y, vx: 0, baseY: play.ship.y });
+  Object.assign(lander, { alive: true, x: play.ship.x, xd: play.ship.x, y: play.ship.y, vx: 0 });
 }
 
 const run = (shell: Shell, seconds: number, step = 1 / 30): void => {
