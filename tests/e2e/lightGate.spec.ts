@@ -121,6 +121,21 @@ test('the flight model and keys can be switched from the menu', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('the theme name shows in test mode, and never in the published game', async ({ page }) => {
+  const errors = await open(page, '?test');
+  await waitForMode(page, 'home');
+  await page.keyboard.press('KeyT');
+  await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
+  expect((await snapshot(page)).themeNote).toBeGreaterThan(0);
+  // The published game, with no ?test, steps the theme but never shows its name.
+  errors.push(...(await open(page)));
+  await waitForMode(page, 'home');
+  await page.keyboard.press('KeyT');
+  await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
+  expect((await snapshot(page)).themeNote).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test.describe('on a phone, held sideways', () => {
   test.use({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
 
@@ -141,12 +156,12 @@ test.describe('on a phone, held sideways', () => {
     await page.touchscreen.tap(blank.x, blank.y);
     await waitForMode(page, 'home');
 
-    // Tapping away from the menu steps to the next theme, and shows its name.
+    // Tapping away from the menu steps to the next theme. The published game never shows its name.
     await page.touchscreen.tap(blank.x, blank.y);
     await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
     const stepped = await snapshot(page);
     expect(stepped.themeName).toBe('Alien Ocean');
-    expect(stepped.themeNote).toBeGreaterThan(0);
+    expect(stepped.themeNote).toBe(0);
     // A tap on the black side bar, off the stage, steps the theme too.
     await page.touchscreen.tap(box.x / 2, 200);
     await expect.poll(async () => (await snapshot(page)).theme).toBe('glass');

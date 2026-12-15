@@ -22,6 +22,7 @@ import { Blasts } from '../game/Blasts';
 import { Play } from '../game/Play';
 import { Settings } from '../game/settings';
 import { Shell } from '../game/Shell';
+import { isTestMode } from '../game/testMode';
 import { relF, rel, VH, VW, WORLD, World } from '../game/world';
 import { HudView } from '../hud/HudView';
 import { OverlayView } from '../hud/OverlayView';
@@ -73,7 +74,8 @@ export class SpaceProtector {
     const store = safeStorage();
     this.settings = Settings.load(window.location.search, store);
     this.play = new Play(this.world, this.blasts);
-    this.shell = new Shell(this.world, this.play, this.blasts, this.settings, store);
+    const testMode = isTestMode(window.location.search, import.meta.env.DEV);
+    this.shell = new Shell(this.world, this.play, this.blasts, this.settings, store, Math.random, testMode);
     this.stage = new Stage(root);
     this.input = new InputLayer(this.settings.values.keyLayout, window, this.stage);
     this.settings.changed.connect((v) => {
