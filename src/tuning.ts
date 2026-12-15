@@ -4,151 +4,232 @@
  * Every number that sets the feel of the game lives here, away from the code,
  * so it can be changed without hunting through the game's logic.
  *
+ * The numbers come from the version 5 demo that Steve reviewed.
+ *
  * Units:
- * - Distances in the world are "world units". One screen is `screenWidth` units wide.
- * - Times are in seconds. Speeds are world units per second.
- * - Sizes on the panel are in "design pixels", on a 1280 by 720 stage.
- *   The stage is scaled to fit the window, so these are proportions, not real pixels.
- * - Colours are hex numbers, from the palette in docs/requirements.md section 4.2.
+ * - Distances are "view pixels". The main view is 1232 by 568 of them, and the
+ *   world is five views wide. Heights count up from the middle of the view.
+ * - Times are in seconds. Speeds are view pixels per second.
+ * - The stage round the view is 1280 by 720 "design pixels", scaled to fit the window.
  */
 export const tuning = {
-  world: {
-    /** How many screens wide the world is, before it wraps round. */
-    screens: 5,
-    /** The width of one screen, at the play plane. */
-    screenWidth: 32,
+  view: {
+    /** The main view, in view pixels. */
+    width: 1232,
+    height: 568,
+    /** How many views wide the world is, before it wraps round. */
+    worldScreens: 5,
+    /** The ground strip at the bottom of the view, where the men stand. */
+    groundHeight: 22,
   },
 
-  camera: {
-    /** The camera's vertical field of view, in degrees. Lower is flatter. */
-    fieldOfView: 30,
-    /** Planetoid camera: how far in from the back edge the ship sits at cruising speed. */
-    planetoidBackOffset: 0.25,
-    /** Planetoid camera: how far in from the back edge the ship sits at top speed. */
-    planetoidTopSpeedOffset: 0.5,
-    /** Planetoid camera: how long the sweep across the screen takes on reverse. */
-    planetoidSweepTime: 0.55,
-    /** Classic camera: the view scrolls when the ship is this close to an edge, as a share of the screen. */
-    classicEdgeMargin: 0.2,
+  parallax: {
+    /** How fast each backdrop layer scrolls, as a share of the play plane's speed. */
+    far: 0.3,
+    back: 0.42,
+    middle: 0.55,
+    districts: 0.8,
+    /** The districts are drawn at this share of their full size, so the men stay visible. */
+    districtScale: 0.5,
+    foreground: 0.68,
+    /** The stars scroll at this share, and repeat every view width. */
+    stars: 0.2,
   },
 
   ship: {
-    /** Planetoid flight: the slow forward drift with no thrust. */
-    cruiseSpeed: 4,
-    /** The top speed under full thrust. */
-    topSpeed: 30,
-    /** How quickly thrust builds speed. */
-    thrustAcceleration: 22,
-    /** How quickly speed falls away with no thrust. */
-    drag: 14,
-    /** Up and down speed. */
-    climbSpeed: 11,
-    /** How quickly the ship reaches its climb speed. */
-    climbAcceleration: 70,
-    /** How long the barrel roll takes when the ship reverses. */
-    rollTime: 0.55,
-    /** The bank, in degrees, when climbing or diving. */
-    bankAngle: 22,
-    /** How quickly the bank eases in and out. */
-    bankEase: 8,
-    /** The lowest the ship flies, above the ground line. */
-    minHeight: 1.6,
-    /** The gap kept between the ship and the top of the view. */
-    topGap: 0.8,
-    /** The length of the ship model. */
-    length: 2.4,
-    /** How quickly the jets flare up and die down. */
-    jetEase: 6,
-    /** The jet flame's length at idle, and how much it grows at full thrust. */
-    jetIdleLength: 0.25,
-    jetThrustLength: 1.5,
-    /** How much the jet flame flickers, from 0 (steady) to 1. */
-    jetFlicker: 0.15,
-    /** How far the ship is tipped towards the viewer, in degrees, so the tops of the wings show. */
-    viewTilt: 28,
+    /** Planetoid flight: the speed with no thrust. */
+    cruise: 170,
+    maxSpeed: 1000,
+    acceleration: 640,
+    drag: 420,
+    /** Up and down speed, and how quickly the ship reaches it. */
+    climb: 340,
+    climbEase: 9,
+    /** The bank when climbing or diving, in radians. */
+    bank: 0.55,
+    /** The extra bank in the middle of a turn, in radians. */
+    turnBank: 0.7,
+    /** How quickly the bank follows the climb. */
+    bankEase: 6,
+    /** How long the quick turn takes on reverse. */
+    turnTime: 0.45,
+    /** On reverse, the speed drops to this share (Planetoid flight keeps at least the cruise speed). */
+    reverseKeepPlanetoid: 0.45,
+    reverseKeepClassic: 0.4,
+    /** The ship's model size. */
+    scale: 21,
+    /** The lowest the ship flies, above the ground line, and the gap kept below the top of the view. */
+    minHeight: 46,
+    topGap: 30,
+    /** Where a new game starts: a share of the world across, and a height. */
+    startX: 0.08,
+    startY: 40,
+    /** At the start of a game the ship flies in fast for this long, then control is handed over. */
+    flyInTime: 1.2,
+    flyInSpeed: 0.7,
+    /** The jet flame's length: a base, plus a share for speed, plus a boost while thrusting. */
+    flameBase: 0.5,
+    flameSpeed: 0.9,
+    flameThrust: 0.35,
   },
 
-  terrain: {
-    /** The seed for the placeholder mountains, so they look the same every time. */
-    seed: 1982,
-    /** The ground strip in front of the mountains, where the men will stand. */
-    groundHeight: 0.9,
-    groundDepth: -1.5,
-    groundColour: 0x2a1626,
+  classic: {
+    /** Classic flight: the view scrolls when the ship is this close to an edge. */
+    edge: 220,
+    maxSpeed: 900,
+    acceleration: 900,
+    drag: 700,
+  },
+
+  camera: {
+    /** Planetoid camera: how far in from the back edge the ship sits, at cruise and at top speed. */
+    backAtCruise: 0.14,
+    backAtMax: 0.42,
+    /** How quickly the Planetoid camera settles once a turn is over. */
+    sweep: 2.6,
+  },
+
+  laser: {
+    /** The beam's length, as a share of the view width. */
+    range: 0.58,
+    /** How long a beam lasts, and how long its white-hot core shows. */
+    life: 0.5,
+    flash: 0.07,
+    /** How many beams can be on screen at once. */
+    maxBeams: 5,
+    /** Where the beam starts, ahead of the ship's centre, and how far above it. */
+    noseOffset: 44,
+    heightOffset: 2,
+    /** How close a target must be to the beam's line to be hit. */
+    hitDarts: 14,
+    hitLanders: 22,
+    hitEggs: 30,
+    /** How far behind the nose a target can still be hit. */
+    hitBehind: 12,
+  },
+
+  landers: {
+    count: 12,
+    score: 100,
+    /** Their slow drift along the world. */
+    drift: 60,
+    /** How many hover over the home screen. */
+    homeCount: 6,
+    /** The heights they hover at, and how far they bob and weave. */
+    minY: -20,
+    rangeY: 180,
+    bob: 40,
+    weave: 90,
+    scale: 19,
+  },
+
+  eggs: {
+    count: 3,
+    score: 1000,
+    /** How many darts hatch from a shot egg. */
+    hatch: 10,
+    drift: 25,
+    minY: 40,
+    rangeY: 140,
+    bob: 20,
+    scale: 20,
+    /** The length of one Morse dot, for the light on top of each egg. */
+    morseDot: 0.14,
+    /** The word the light spells out, over and over. */
+    morseWord: 'PROTECTOR',
+  },
+
+  darts: {
+    score: 150,
+    /** The pool size: the most darts there can be at once. */
+    max: 60,
+    speed: 360,
+    /** The largest steering force a dart can put out. */
+    turn: 520,
+    /** The speed a dart hatches at. */
+    hatchSpeed: 200,
+    /** Boids: how far a dart sees its flock-mates, and how close is too close. */
+    sight: 120,
+    personalSpace: 34,
+    separation: 4000,
+    cohesion: 1.2,
+    alignment: 0.8,
+    /** How hard the swarm is pulled towards the ship. */
+    chase: 2.2,
+    /** The lowest and highest they fly. */
+    minHeight: 30,
+    topGap: 20,
+    scale: 30,
+  },
+
+  men: {
+    count: 10,
+    scale: 16,
+    /** How far each man is jittered from an even spread. */
+    jitter: 300,
+  },
+
+  smartBombs: 3,
+
+  bomb: {
+    /** How long the dynamite flies before it goes off, and the slow motion while it flies. */
+    throwTime: 0.75,
+    slowMotion: 0.18,
+    /** The blast front's speed: targets further away go off a little later. */
+    waveSpeed: 1400,
+    /** How long the white flash lasts after the blast. */
+    flash: 0.45,
+  },
+
+  explosions: {
+    /** How quickly screen shake dies away. */
+    shakeDecay: 5,
+    /** Below this, the shake stops. */
+    shakeMin: 0.3,
     /**
-     * The mountain rows, from front to back.
-     * Depth is how far behind the play plane the row sits. Deeper rows scroll slower,
-     * which is the parallax. Peaks are heights above the ground line.
+     * One explosion system in three sizes, plus the huge far blasts of the title screen.
+     * fire, sparks, smoke and shards are particle counts. sp is the speed range, life the
+     * lifetime range and s the size range. ring is the shockwave's radius (0 for none),
+     * flash the glow's radius, shake the screen shake and core the first bright ball.
      */
-    rows: [
-      { depth: -5, peakMin: 1.8, peakMax: 4.2, peaks: 26, colour: 0x9a5233 },
-      { depth: -16, peakMin: 2.2, peakMax: 5.2, peaks: 22, colour: 0x55477a },
-      { depth: -34, peakMin: 3.8, peakMax: 6.6, peaks: 18, colour: 0x2c1b3c },
-    ],
+    sizes: {
+      small: { lift: 0, fire: 34, sp: [60, 220], life: [0.5, 1.1], s: [9, 26], grow: 1.8, sparks: 22, smoke: 10, shards: 12, ring: 0, flash: 150, flashLife: 0.5, shake: 0, core: 56, coreLife: 0.3, shardScale: 1 },
+      medium: { lift: 0, fire: 95, sp: [70, 360], life: [0.8, 1.8], s: [14, 44], grow: 2, sparks: 60, smoke: 36, shards: 18, ring: 220, flash: 300, flashLife: 0.5, shake: 5, core: 110, coreLife: 0.3, shardScale: 1 },
+      big: { lift: 0, fire: 240, sp: [50, 540], life: [1.4, 3], s: [18, 64], grow: 2.2, sparks: 140, smoke: 110, shards: 36, ring: 360, flash: 520, flashLife: 0.9, shake: 13, core: 200, coreLife: 0.5, shardScale: 1.6 },
+      huge: { lift: 110, fire: 150, sp: [60, 780], life: [1.8, 3.6], s: [30, 92], grow: 2.4, sparks: 150, smoke: 120, shards: 30, ring: 640, flash: 900, flashLife: 1.3, shake: 7, core: 380, coreLife: 0.7, shardScale: 2.4 },
+    },
+    /** The particle pools: how many fire and spark particles, smoke particles and shards can be alive at once. */
+    firePool: 2600,
+    smokePool: 900,
+    shardPool: 260,
+    ringPool: 6,
   },
 
-  light: {
-    /** The angled light that lights the mountains and the ship. */
-    colour: 0xffe6c4,
-    intensity: 2.6,
-    /** Where the light comes from: up, left and towards the viewer. */
-    direction: [-0.55, 0.65, 0.5] as const,
-    ambientColour: 0x6a58a8,
-    ambientIntensity: 0.9,
+  game: {
+    ships: 3,
+    /** The high score to beat before anyone has played. */
+    startingHigh: 50000,
+    /** The backdrop theme moves along the line-up every this many levels. */
+    levelsPerTheme: 3,
+    /** The pause between clearing a level and the next one starting. */
+    levelPause: 2.5,
   },
 
-  starfield: {
-    count: 520,
-    depth: -90,
-    size: 1.6,
-    colour: 0xdcd6ff,
-  },
-
-  colours: {
-    skyTop: 0x07061c,
-    skyBottom: 0x2a1450,
-    shipHull: 0xd6dbe6,
-    shipStripe: 0xff4fa8,
-    jet: 0xff8a2a,
-    radarLine: 0x5fe8ff,
-    radarTerrain: 0x9a5233,
-    radarShip: 0xffffff,
-    shipDetail: 0x2a2f45,
-    smartBomb: 0xff7ac0,
-    smartBombCap: 0xffc21f,
-    groundEdge: 0x6a3a2c,
-    radarBackground: 0x04051a,
-    panelTop: 0x2a0f4a,
-    panelBottom: 0x0a0b2e,
-    panelBevel: 0x8f78c4,
-    panelLabel: 0x8f5d10,
-    consoleBoxFill: 0x07081f,
-  },
-
-  panel: {
-    /** The thin frame round the whole stage. */
-    frame: 14,
-    /** The console of instruments below the windscreen. */
-    consoleHeight: 100,
-    /** The gap between the windscreen and the console. */
-    consoleGap: 10,
-    /** The height of the top bar, when the scores sit in their own panel strip. */
-    topBarHeight: 58,
-    /** The size of the cut corners on the windscreen. */
-    chamfer: 34,
-    /** The space inside each console box, round its contents. */
-    boxPadding: 8,
-    /** The narrowest the ships and smart bomb boxes may be. */
-    minSideBox: 150,
-    /** The width of each score box in the panel strip. */
-    scoreBoxWidth: 310,
-    /** The console models: the length of each small ship, the gap between models, and the bombs' spin speed. */
-    iconShipLength: 36,
-    iconSpacing: 48,
-    bombSpin: 0.8,
-    /** How many ships and smart bombs the placeholder console shows. */
-    placeholderShips: 3,
-    placeholderBombs: 3,
+  shell: {
+    /** How long the splash screen shows, unless a key is pressed. */
+    splashTime: 3.2,
+    /** How fast the splash screen drifts across the world. */
+    splashDrift: 40,
+    /** The attract mode camera sweep: a slow swing to and fro across the world. */
+    sweepRate: 0.07,
+    /** The time between far blasts behind the title letters, at least, plus up to the extra. */
+    homeBlastEvery: 1,
+    homeBlastExtra: 0.8,
+    /** How long a level message shows. */
+    startMessage: 2,
+    levelMessage: 2.2,
+    /** How long the theme name shows after the theme changes. */
+    themeNote: 3,
   },
 } as const;
 

@@ -1,8 +1,9 @@
 /**
- * The actions the player can take. Game code asks about these, never about keys,
- * so a phone version can drive the same actions from touch controls later.
+ * The actions the player can take. Game code asks about these, never about keys
+ * or touches, so the same game runs from a keyboard or a touch screen.
  */
 export const ACTIONS = [
+  // Flying
   'up',
   'down',
   'left',
@@ -11,12 +12,19 @@ export const ACTIONS = [
   'reverse',
   'fire',
   'smartBomb',
-  'pause',
-  // Demo switches. These stand in for the options menu until the shell arrives.
-  'switchTopBar',
-  'switchFlightModel',
-  'switchKeyLayout',
-  'toggleHelp',
+  // The title screen menu
+  'menuUp',
+  'menuDown',
+  'menuSelect',
+  // Back to the title screen from play
+  'home',
+  // Step to the next backdrop theme: T, or a tap away from the menu
+  'nextTheme',
+  // The demo's explosion keys on the title screen: 1, 2, 3 and 4
+  'blastSmall',
+  'blastMedium',
+  'blastBig',
+  'blastHuge',
 ] as const;
 
 export type Action = (typeof ACTIONS)[number];
@@ -27,4 +35,8 @@ export interface ActionFrame {
   held(action: Action): boolean;
   /** True only on the frame the action was first pressed. */
   pressed(action: Action): boolean;
+  /** The title menu item tapped this frame, counted from 0, or null. A tap picks and acts, like Enter. */
+  readonly menuPick: number | null;
+  /** True if any key was pressed or the screen was tapped this frame. Used to skip the splash screen. */
+  readonly anyPressed: boolean;
 }

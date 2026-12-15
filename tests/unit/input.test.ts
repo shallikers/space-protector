@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InputLayer } from '../../src/input/InputLayer';
-import { Settings } from '../../src/game/settings';
+import { InputLayer, type PointerSurface, zoneAt } from '../../src/input/InputLayer';
 
 /** A stand-in for the browser window: something that keys can be sent to. */
 function fakeWindow(): { target: Window; key: (type: 'keydown' | 'keyup', code: string) => void } {
@@ -9,67 +8,91 @@ function fakeWindow(): { target: Window; key: (type: 'keydown' | 'keyup', code: 
     // The input layer only listens for events, which an EventTarget provides.
     target: events as unknown as Window,
     key: (type, code) => {
-      const event = new Event(type, { cancelable: true }) as Event & { code: string; repeat: boolean };
+      const event = new Event(type, { cancelable: true });
       Object.assign(event, { code, repeat: false });
       events.dispatchEvent(event);
     },
   };
 }
 
+/** A stand-in for the stage: taps arrive already in design pixels. */
+function fakeSurface(): { surface: PointerSurface; tap: (x: number, y: number) => void } {
+  const element = new EventTarget();
+  return {
+    surface: { element, toDesign: (x, y) => ({ x, y }) },
+    tap: (x, y) => {
+      const event = new Event('pointerdown');
+      Object.assign(event, { clientX: x, clientY: y, isPrimary: true });
+      element.dispatchEvent(event);
+    },
+  };
+}
+
 describe('the input layer', () => {
   it('turns keys into actions with the Planetoid keys', () => {
-    const { target, key } = fakeWindow();
-    const input = new InputLayer('planetoid', target);
-    key('keydown', 'KeyA');
-    key('keydown', 'ShiftLeft');
-    key('keydown', 'Space');
-    const frame = input.poll();
-    expect(frame.held('up')).toBe(true);
-    expect(frame.held('thrust')).toBe(true);
-    expect(frame.pressed('reverse')).toBe(true);
-    // Pressed lasts one frame; held lasts until the key comes up.
+    const w = fakeWindow();
+    const input = new InputLayer('planetoid', w.target);
+    w.key('keydown', 'KeyA');
+    w.key('keydown', 'Enter');
+    const f = input.poll();
+    expect(f.held('up')).toBe(true);
+    expect(f.pressed('fire')).toBe(true);
+    expect(f.pressed('menuSelect')).toBe(true);
+    expect(f.anyPressed).toBe(true);
     const next = input.poll();
-    expect(next.pressed('reverse')).toBe(false);
     expect(next.held('up')).toBe(true);
+    expect(next.pressed('fire')).toBe(false);
   });
 
-  it('turns the same keys into different actions with the arrow keys', () => {
-    const { target, key } = fakeWindow();
-    const input = new InputLayer('arrows', target);
-    key('keydown', 'Space');
-    key('keydown', 'ArrowLeft');
-    const frame = input.poll();
-    expect(frame.pressed('fire')).toBe(true);
-    expect(frame.pressed('reverse')).toBe(false);
-    expect(frame.held('left')).toBe(true);
+  it('uses the arrow keys when that layout is chosen', () => {
+    const w = fakeWindow();
+    const input = new InputLayer('arrows', w.target);
+    w.key('keydown', 'Space');
+    expect(input.poll().pressed('fire')).toBe(true);
+    input.layout = 'planetoid';
+    w.key('keyup', 'Space');
+    w.key('keydown', 'Space');
+    expect(input.poll().pressed('reverse')).toBe(true);
   });
 
-  it('keeps Tab as the smart bomb in both layouts', () => {
-    for (const layout of ['planetoid', 'arrows'] as const) {
-      const { target, key } = fakeWindow();
-      const input = new InputLayer(layout, target);
-      key('keydown', 'Tab');
-      expect(input.poll().pressed('smartBomb')).toBe(true);
-    }
+  it('makes T the next theme action', () => {
+    const w = fakeWindow();
+    const input = new InputLayer('planetoid', w.target);
+    w.key('keydown', 'KeyT');
+    expect(input.poll().pressed('nextTheme')).toBe(true);
   });
 
-  it('does not lose a quick tap that starts and ends between two frames', () => {
-    const { target, key } = fakeWindow();
-    const input = new InputLayer('planetoid', target);
-    key('keydown', 'KeyB');
-    key('keyup', 'KeyB');
-    expect(input.poll().pressed('switchTopBar')).toBe(true);
+  it('turns a tap on a menu item into a pick of that item', () => {
+    const w = fakeWindow();
+    const s = fakeSurface();
+    const input = new InputLayer('planetoid', w.target, s.surface);
+    input.setTapZones([{ x: 100, y: 100, w: 200, h: 40 }, { x: 100, y: 140, w: 200, h: 40 }]);
+    s.tap(150, 150);
+    const f = input.poll();
+    expect(f.menuPick).toBe(1);
+    expect(f.pressed('nextTheme')).toBe(false);
+    expect(f.anyPressed).toBe(true);
+    expect(input.poll().menuPick).toBeNull();
   });
-});
 
-describe('the settings', () => {
-  it('reads choices from the address and signals each change', () => {
-    const settings = Settings.fromQuery('?bar=panel&flight=classic&keys=arrows');
-    expect(settings.values).toEqual({ topBar: 'panel', flightModel: 'classic', keyLayout: 'arrows' });
-    const seen: string[] = [];
-    settings.changed.connect((v) => seen.push(v.topBar));
-    settings.switchTopBar();
-    settings.switchTopBar();
-    expect(seen).toEqual(['overlay', 'panel']);
+  it('turns a tap anywhere else into the next theme action', () => {
+    const w = fakeWindow();
+    const s = fakeSurface();
+    const input = new InputLayer('planetoid', w.target, s.surface);
+    input.setTapZones([{ x: 100, y: 100, w: 200, h: 40 }]);
+    s.tap(20, 20);
+    const f = input.poll();
+    expect(f.menuPick).toBeNull();
+    expect(f.pressed('nextTheme')).toBe(true);
+    input.setTapZones([]);
+    s.tap(150, 110);
+    expect(input.poll().pressed('nextTheme')).toBe(true);
+  });
+
+  it('finds the zone a point falls in', () => {
+    const zones = [{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 10, h: 10 }];
+    expect(zoneAt(zones, 5, 5)).toBe(0);
+    expect(zoneAt(zones, 25, 5)).toBe(1);
+    expect(zoneAt(zones, 15, 5)).toBe(-1);
   });
 });

@@ -1,88 +1,91 @@
 import { describe, expect, it } from 'vitest';
-import { type PilotCommand, Ship } from '../../src/game/Ship';
+import { CameraRig } from '../../src/game/CameraRig';
+import { pilotCommand, Ship } from '../../src/game/Ship';
+import { VW, World, rel } from '../../src/game/world';
 import { tuning } from '../../src/tuning';
+import { frame } from './helpers';
 
-const WORLD = 160;
-const bounds = { minY: 2, maxY: 14 };
-const idle: PilotCommand = { climb: 0, thrust: false, reverse: false, directionPressed: 0, directionHeld: 0 };
-
-function fly(ship: Ship, seconds: number, command: Partial<PilotCommand>, model: 'planetoid' | 'classic'): void {
-  for (let t = 0; t < seconds; t += 1 / 60) ship.update(1 / 60, { ...idle, ...command }, model, bounds);
-}
+const fly = (ship: Ship, seconds: number, command: Parameters<Ship['update']>[1], model: 'planetoid' | 'classic'): void => {
+  for (let t = 0; t < seconds; t += 1 / 60) ship.update(1 / 60, command, model);
+};
 
 describe('the ship', () => {
-  it('drifts forward slowly with no thrust in the Planetoid flight model', () => {
-    const ship = new Ship(50, 8, WORLD);
-    fly(ship, 2, {}, 'planetoid');
-    expect(ship.vx).toBeCloseTo(tuning.ship.cruiseSpeed, 5);
-    expect(ship.x).toBeGreaterThan(50);
+  it('never drops below cruise speed in the Planetoid model', () => {
+    const ship = new Ship();
+    ship.reset('planetoid');
+    fly(ship, 1, { climb: 0, thrust: true, reverse: false }, 'planetoid');
+    expect(ship.speed).toBeGreaterThan(tuning.ship.cruise);
+    fly(ship, 5, { climb: 0, thrust: false, reverse: false }, 'planetoid');
+    expect(ship.speed).toBe(tuning.ship.cruise);
   });
 
-  it('stays still with no thrust in the Classic flight model', () => {
-    const ship = new Ship(50, 8, WORLD);
-    fly(ship, 2, {}, 'classic');
-    expect(ship.vx).toBe(0);
-    expect(ship.x).toBe(50);
+  it('comes to a stop in the classic model', () => {
+    const ship = new Ship();
+    ship.reset('classic');
+    expect(ship.speed).toBe(0);
+    fly(ship, 1, { climb: 0, thrust: true, reverse: false }, 'classic');
+    expect(ship.speed).toBeGreaterThan(0);
+    fly(ship, 5, null, 'classic');
+    expect(ship.speed).toBe(0);
   });
 
-  it('builds speed gradually under thrust, up to top speed', () => {
-    const ship = new Ship(50, 8, WORLD);
-    fly(ship, 0.25, { thrust: true }, 'classic');
-    expect(ship.vx).toBeGreaterThan(0);
-    expect(ship.vx).toBeLessThan(tuning.ship.topSpeed);
-    fly(ship, 3, { thrust: true }, 'classic');
-    expect(ship.vx).toBeCloseTo(tuning.ship.topSpeed, 5);
-  });
-
-  it('thrusts when the direction it faces is held, as with the arrow keys', () => {
-    const ship = new Ship(50, 8, WORLD);
-    fly(ship, 1, { directionHeld: 1 }, 'classic');
-    expect(ship.thrusting).toBe(true);
-    expect(ship.vx).toBeGreaterThan(0);
-  });
-
-  it('reverses on the reverse action, or on pressing the direction behind it', () => {
-    const ship = new Ship(50, 8, WORLD);
-    ship.update(1 / 60, { ...idle, reverse: true }, 'planetoid', bounds);
+  it('turns round and keeps part of its speed', () => {
+    const ship = new Ship();
+    ship.reset('planetoid');
+    fly(ship, 2, { climb: 0, thrust: true, reverse: false }, 'planetoid');
+    const before = ship.speed;
+    ship.update(1 / 60, { climb: 0, thrust: false, reverse: true }, 'planetoid');
     expect(ship.facing).toBe(-1);
-    ship.update(1 / 60, { ...idle, directionPressed: 1 }, 'planetoid', bounds);
-    expect(ship.facing).toBe(1);
+    expect(ship.speed).toBeLessThan(before);
+    expect(ship.speed).toBeGreaterThanOrEqual(tuning.ship.cruise);
+    fly(ship, 1, null, 'planetoid');
+    expect(ship.yaw).toBeCloseTo(Math.PI);
   });
 
-  it('turns round when reverse and the direction behind it come in the same frame', () => {
-    const ship = new Ship(50, 8, WORLD);
-    ship.update(1 / 60, { ...idle, reverse: true, directionPressed: -1 }, 'planetoid', bounds);
-    expect(ship.facing).toBe(-1);
+  it('stays between the ground and the top of the view', () => {
+    const ship = new Ship();
+    ship.reset('planetoid');
+    fly(ship, 5, { climb: -1, thrust: false, reverse: false }, 'planetoid');
+    const low = ship.y;
+    fly(ship, 10, { climb: 1, thrust: false, reverse: false }, 'planetoid');
+    expect(ship.y).toBeGreaterThan(low);
+    expect(ship.y).toBe(tuning.view.height / 2 - tuning.ship.topGap);
   });
 
-  it('barrel rolls round over the roll time, and can roll back from mid-roll', () => {
-    const ship = new Ship(50, 8, WORLD);
-    ship.update(1 / 60, { ...idle, reverse: true }, 'planetoid', bounds);
-    fly(ship, tuning.ship.rollTime / 2, {}, 'planetoid');
-    const midRoll = ship.turn;
-    expect(midRoll).toBeGreaterThan(0.3);
-    expect(midRoll).toBeLessThan(0.7);
-    ship.update(1 / 60, { ...idle, reverse: true }, 'planetoid', bounds);
-    fly(ship, tuning.ship.rollTime, {}, 'planetoid');
-    expect(ship.turn).toBe(0);
+  it('reverses when the pilot presses the way behind it', () => {
+    const c = pilotCommand(frame({ pressed: ['left'] }), 1, 'arrows');
+    expect(c.reverse).toBe(true);
+    const ahead = pilotCommand(frame({ held: ['right'] }), 1, 'arrows');
+    expect(ahead).toEqual({ climb: 0, thrust: true, reverse: false });
+    expect(pilotCommand(frame({ held: ['up', 'thrust'] }), 1, 'planetoid')).toEqual({ climb: 1, thrust: true, reverse: false });
+  });
+});
+
+describe('the camera', () => {
+  it('holds the ship well back at cruise, and further forward at top speed, in the Planetoid model', () => {
+    const world = new World();
+    const ship = new Ship();
+    ship.reset('planetoid');
+    const cam = new CameraRig(ship, world);
+    cam.snap();
+    expect(cam.shipScreenPosition()).toBeCloseTo(tuning.camera.backAtCruise);
+    fly(ship, 3, { climb: 0, thrust: true, reverse: false }, 'planetoid');
+    for (let i = 0; i < 300; i++) cam.update(1 / 60, 'planetoid');
+    expect(cam.shipScreenPosition()).toBeCloseTo(tuning.camera.backAtMax, 2);
   });
 
-  it('wraps round the world', () => {
-    const ship = new Ship(WORLD - 1, 8, WORLD);
-    fly(ship, 0.6, { thrust: true }, 'classic');
-    expect(ship.x).toBeGreaterThanOrEqual(0);
-    expect(ship.x).toBeLessThan(20);
-  });
-
-  it('stays between the ground and the top of the view, and banks while climbing', () => {
-    const ship = new Ship(50, 8, WORLD);
-    fly(ship, 0.3, { climb: 1 }, 'classic');
-    expect(ship.bank).toBeGreaterThan(0);
-    fly(ship, 3, { climb: 1 }, 'classic');
-    expect(ship.y).toBe(bounds.maxY);
-    fly(ship, 1, {}, 'classic');
-    expect(Math.abs(ship.bank)).toBeLessThan(0.01);
-    fly(ship, 3, { climb: -1 }, 'classic');
-    expect(ship.y).toBe(bounds.minY);
+  it('only scrolls when the ship nears the edge in the classic model', () => {
+    const world = new World();
+    const ship = new Ship();
+    ship.reset('classic');
+    const cam = new CameraRig(ship, world);
+    world.camX = ship.x;
+    const start = world.camX;
+    ship.x += 100;
+    cam.update(1 / 60, 'classic');
+    expect(world.camX).toBe(start);
+    ship.x += VW;
+    cam.update(1 / 60, 'classic');
+    expect(rel(ship.x, world.camX)).toBeCloseTo(VW / 2 - tuning.classic.edge);
   });
 });

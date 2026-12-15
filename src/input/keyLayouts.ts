@@ -1,5 +1,5 @@
 /**
- * The two key layouts from docs/requirements.md section 5.3.
+ * The two key layouts from docs/requirements.md section 5.3, as in the version 5 demo.
  *
  * Keys are named by `KeyboardEvent.code`, which names the physical key, so the
  * layout works the same on any keyboard language.
@@ -10,19 +10,26 @@ export type KeyLayoutName = 'planetoid' | 'arrows';
 
 export type KeyLayout = Readonly<Partial<Record<Action, readonly string[]>>>;
 
-/** Keys shared by both layouts. Tab is the smart bomb in both, so it is always in the same place. */
-const shared: KeyLayout = {
+/**
+ * Keys that work the same in both layouts. Tab is the smart bomb in both.
+ * The menu takes both the arrows and A and Z, so either layout's hands can use it.
+ */
+export const SHARED_KEYS: KeyLayout = {
   smartBomb: ['Tab'],
-  pause: ['Escape'],
-  switchTopBar: ['KeyB'],
-  switchFlightModel: ['KeyF'],
-  switchKeyLayout: ['KeyK'],
-  toggleHelp: ['KeyH'],
+  menuUp: ['ArrowUp', 'KeyA'],
+  menuDown: ['ArrowDown', 'KeyZ'],
+  menuSelect: ['Enter', 'NumpadEnter', 'Space'],
+  home: ['Escape'],
+  nextTheme: ['KeyT'],
+  blastSmall: ['Digit1'],
+  blastMedium: ['Digit2'],
+  blastBig: ['Digit3'],
+  blastHuge: ['Digit4'],
 };
 
 export const KEY_LAYOUTS: Readonly<Record<KeyLayoutName, KeyLayout>> = {
   planetoid: {
-    ...shared,
+    ...SHARED_KEYS,
     up: ['KeyA'],
     down: ['KeyZ'],
     left: ['Comma'],
@@ -32,19 +39,22 @@ export const KEY_LAYOUTS: Readonly<Record<KeyLayoutName, KeyLayout>> = {
     fire: ['Enter', 'NumpadEnter'],
   },
   arrows: {
-    ...shared,
+    ...SHARED_KEYS,
     up: ['ArrowUp'],
     down: ['ArrowDown'],
-    // With the arrow keys, holding a direction thrusts that way, and pressing
-    // the opposite direction reverses. So there are no separate thrust or reverse keys.
+    // With the arrow keys, holding the way the ship faces thrusts, and pressing
+    // the other way reverses. So there are no separate thrust or reverse keys.
     left: ['ArrowLeft'],
     right: ['ArrowRight'],
     fire: ['Space'],
   },
 };
 
-/** A readable name for each layout, for the help panel. */
+/** The key layout's name as the menu shows it. */
 export const KEY_LAYOUT_LABELS: Readonly<Record<KeyLayoutName, string>> = {
-  planetoid: 'Planetoid keys',
-  arrows: 'Arrow keys',
+  planetoid: 'PLANETOID',
+  arrows: 'ARROWS',
 };
+
+/** Keys whose browser action is stopped, so the page does not scroll or move focus. */
+export const BLOCKED_KEYS: ReadonlySet<string> = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
