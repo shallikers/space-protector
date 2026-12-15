@@ -70,7 +70,7 @@ export class Shell {
   menu = 0;
   message: ShellMessage | null = null;
   theme: ThemeId = LINEUP[0];
-  /** How long the theme name has left to show. */
+  /** How long the theme name has left to show. It stays 0 outside test mode, so the player never sees the name. */
   themeNote = 0;
   readonly title = titleLetters();
   /** Emitted with the new theme when the theme changes. */
@@ -86,14 +86,16 @@ export class Shell {
   readonly #settings: Settings;
   readonly #random: Random;
   readonly #store: HighScoreStore | null;
+  readonly #showThemeNames: boolean;
 
-  constructor(world: World, play: Play, blasts: Blasts, settings: Settings, store: HighScoreStore | null = null, random: Random = Math.random) {
+  constructor(world: World, play: Play, blasts: Blasts, settings: Settings, store: HighScoreStore | null = null, random: Random = Math.random, showThemeNames = false) {
     this.#world = world;
     this.#play = play;
     this.#blasts = blasts;
     this.#settings = settings;
     this.#store = store;
     this.#random = random;
+    this.#showThemeNames = showThemeNames;
     try {
       play.score.high = Math.max(play.score.high, Number(store?.getItem(HIGH_KEY)) || 0);
     } catch {
@@ -124,7 +126,7 @@ export class Shell {
 
   setTheme(theme: ThemeId): void {
     this.theme = theme;
-    this.themeNote = tuning.shell.themeNote;
+    if (this.#showThemeNames) this.themeNote = tuning.shell.themeNote;
     this.themeChanged.emit(theme);
   }
 

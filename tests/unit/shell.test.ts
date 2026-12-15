@@ -7,14 +7,14 @@ import { World } from '../../src/game/world';
 import { tuning } from '../../src/tuning';
 import { frame, memoryStore, seeded } from './helpers';
 
-function setUp(): { world: World; play: Play; shell: Shell; settings: Settings; blasts: Blasts; store: ReturnType<typeof memoryStore> } {
+function setUp(showThemeNames = true): { world: World; play: Play; shell: Shell; settings: Settings; blasts: Blasts; store: ReturnType<typeof memoryStore> } {
   const world = new World();
   const blasts = new Blasts(world);
   const random = seeded(7);
   const play = new Play(world, blasts, random);
   const store = memoryStore();
   const settings = Settings.load('', store);
-  const shell = new Shell(world, play, blasts, settings, store, random);
+  const shell = new Shell(world, play, blasts, settings, store, random, showThemeNames);
   return { world, play, shell, settings, blasts, store };
 }
 
@@ -86,6 +86,18 @@ describe('the shell', () => {
     expect(shell.mode).toBe('play');
     expect(shell.theme).toBe('ocean');
     expect(changes).toEqual(['ocean', 'valley', 'ocean']);
+  });
+
+  it('shows the theme name only in test mode, so the player never sees it', () => {
+    const published = setUp(false).shell;
+    toHome(published);
+    published.update(1 / 60, frame({ pressed: ['nextTheme'] }));
+    expect(published.theme).toBe('ocean');
+    expect(published.themeNote).toBe(0);
+    const testing = setUp(true).shell;
+    toHome(testing);
+    testing.update(1 / 60, frame({ pressed: ['nextTheme'] }));
+    expect(testing.themeNote).toBeGreaterThan(0);
   });
 
   it('shows a different theme on each sweep of attract mode', () => {
