@@ -18,6 +18,7 @@
  */
 import * as THREE from 'three';
 import { BackdropView } from '../backdrop/BackdropView';
+import { FrameClock } from '../core/frameClock';
 import { Blasts } from '../game/Blasts';
 import { Play } from '../game/Play';
 import { Settings } from '../game/settings';
@@ -66,6 +67,8 @@ export class SpaceProtector {
   readonly stage: Stage;
   #frames = 0;
   #last = 0;
+  /** Smooths the frame times, so fast scrolling does not shudder. */
+  readonly #clock = new FrameClock();
   #wasPlaying = false;
   readonly #draw: () => void;
   readonly #updateViews: (realDt: number, now: number) => void;
@@ -157,7 +160,7 @@ export class SpaceProtector {
   start(): void {
     this.#last = performance.now();
     const loop = (now: number): void => {
-      const realDt = Math.min(0.05, (now - this.#last) / 1000);
+      const realDt = Math.min(0.05, this.#clock.tick((now - this.#last) / 1000));
       this.#last = now;
       this.step(realDt, now);
       requestAnimationFrame(loop);
