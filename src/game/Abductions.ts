@@ -57,19 +57,25 @@ export class Abductions {
 
   #hunt(dt: number, landers: readonly Lander[], men: readonly Man[], level: number): void {
     const a = tuning.abduction;
-    let taking = landers.filter((l) => l.alive && l.mode !== 'flying').length;
+    let taking = 0;
+    for (const l of landers) if (l.alive && l.mode !== 'flying') taking++;
     for (const l of landers) {
       if (!l.alive) continue;
       const man = l.prey;
       if (l.mode === 'flying') {
         if (taking >= Abductions.limit(level)) continue;
-        const found = men.find((m) => m.state === 'walking' && Math.abs(rel(l.xd, m.x)) < a.startReach && l.y > m.y + a.grabHeight);
+        let found: Man | null = null;
+        for (const m of men) if (m.state === 'walking' && Math.abs(rel(l.xd, m.x)) < a.startReach && l.y > m.y + a.grabHeight) found = m;
         if (!found) continue;
         l.mode = 'descending';
         l.prey = found;
         found.target(this.#random);
         taking++;
-      } else if (!man || !man.alive) {
+        continue;
+      }
+      // An abducting lander moves in a straight line, away from the flock, but keeps spinning.
+      l.t += dt;
+      if (!man || !man.alive) {
         // Its man was shot: it gives up and flies on.
         l.resumeFlight();
       } else if (l.mode === 'descending') {
@@ -99,18 +105,20 @@ export class Abductions {
 
   #rescue(dt: number, men: readonly Man[], ship: Carrier): void {
     const r = tuning.rescue, d = tuning.danger;
+    let onCable = 0;
+    for (const m of men) if (m.state === 'caught') onCable++;
     // Catching: the ship flies into a falling man.
     for (const m of men) {
       if (m.state !== 'falling') continue;
       const dx = rel(m.x, ship.x) / (d.shipHalfLength + r.reach), dy = (m.hitY - ship.y) / (d.shipHalfHeight + r.reach);
       if (dx * dx + dy * dy < 1) {
-        m.catchOn(this.#caught(men).length);
+        m.catchOn(onCable++);
         this.points.emit(r.catchScore);
       }
     }
-    const caught = this.#caught(men);
     // Hanging from the cable, each further forward, legs swinging with the ship.
-    for (const m of caught) {
+    for (const m of men) {
+      if (m.state !== 'caught') continue;
       // He slides to his place, so when the ship turns round the line swings across rather than jumping.
       const hold = wrapX(ship.x + ship.facing * (r.firstHold + m.slot * r.holdStep));
       m.x = wrapX(m.x + rel(hold, m.x) * Math.min(1, dt * r.holdFollow));
@@ -128,23 +136,30 @@ export class Abductions {
       return;
     }
     this.#letGoIn -= dt;
-    if (this.#letGoIn > 0) return;
-    const gap = VW * r.spacing;
-    // A man still dropping the last few pixels counts as on the ground.
-    const down = (o: Man): boolean => o.onGround || (o.state === 'falling' && o.y - GROUND_Y < r.setDownHeight);
-    const next = caught.find((m) => men.every((o) => o === m || !down(o) || Math.abs(rel(m.x, o.x)) >= gap));
+    if (this.#letGoIn > 0 || onCable === 0) return;
+    // The first man on the cable with room below him lets go.
+    let next: Man | null = null;
+    for (const m of men) if (m.state === 'caught' && (!next || m.slot < next.slot) && this.#room(m, men)) next = m;
     if (!next) return;
+    const slot = next.slot;
     next.release();
     next.celebrate = tuning.men.celebrateTime;
-    for (const m of caught) if (m.slot > next.slot) m.slot--;
+    for (const m of men) if (m.state === 'caught' && m.slot > slot) m.slot--;
     this.#run++;
     this.points.emit(r.setDownScore * this.#run);
     this.#letGoIn = r.letGoGap;
   }
 
-  /** The men on the ship's cable, in the order they were caught. */
-  #caught(men: readonly Man[]): Man[] {
-    return men.filter((m) => m.state === 'caught').sort((p, q) => p.slot - q.slot);
+  /** True if a man on the cable has room to land: far enough from every man on the ground. */
+  #room(m: Man, men: readonly Man[]): boolean {
+    const r = tuning.rescue, gap = VW * r.spacing;
+    for (const o of men) {
+      if (o === m) continue;
+      // Standing, or with a lander coming for him, or still dropping the last few pixels: he is on the ground.
+      const down = o.onGround || o.state === 'targeted' || o.state === 'beamed' || (o.state === 'falling' && o.y - GROUND_Y < r.setDownHeight);
+      if (down && Math.abs(rel(m.x, o.x)) < gap) return false;
+    }
+    return true;
   }
 
   /** A lander was destroyed: the man it was carrying falls, and one it was coming for carries on. */

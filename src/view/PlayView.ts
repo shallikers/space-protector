@@ -51,29 +51,63 @@ interface Pose {
   sway: number;
 }
 
+/** The pose being worked out, reused so posing a man creates nothing. */
+const pose: Pose = { armL: 0, armR: 0, legL: 0, legR: 0, squash: 1, sway: 0 };
+
 /**
  * How a man reacts when a lander comes for him: he points at it, fires his
  * little gun, then cowers. Each has three versions, picked when it comes.
  */
 function reaction(man: Man, p: number): Pose {
   const m = tuning.men, t = man.t;
-  const pose: Pose = { armL: -0.12, armR: 0.12, legL: 0, legR: 0, squash: 1, sway: 0 };
+  pose.armL = -0.12;
+  pose.armR = 0.12;
+  pose.legL = 0;
+  pose.legR = 0;
+  pose.squash = 1;
+  pose.sway = 0;
   if (t < m.pointTime) {
     const v = man.reactions[0];
-    if (v === 0) pose.armR = 2.4; // one arm, pointing up
-    else if (v === 1) Object.assign(pose, { armL: -2.3, armR: 2.3 }); // both arms, pointing up
-    else Object.assign(pose, { armR: 2.2 + Math.sin(p * 14) * 0.25, squash: 1 + Math.max(0, Math.sin(p * 12)) * 0.08 }); // jumping up and down, jabbing a finger
+    if (v === 0) {
+      pose.armR = 2.4; // one arm, pointing up
+    } else if (v === 1) {
+      pose.armL = -2.3; // both arms, pointing up
+      pose.armR = 2.3;
+    } else {
+      pose.armR = 2.2 + Math.sin(p * 14) * 0.25; // jumping up and down, jabbing a finger
+      pose.squash = 1 + Math.max(0, Math.sin(p * 12)) * 0.08;
+    }
   } else if (t < m.pointTime + m.gunTime) {
     // The little gun: a sharp kick back on each shot, which does no harm.
-    const v = man.reactions[1], rate = [7, 12, 4][v] ?? 7, kick = Math.pow(Math.max(0, Math.sin(p * rate)), 6) * 0.35;
-    if (v === 0) pose.armR = 2.0 - kick; // one-handed
-    else if (v === 1) Object.assign(pose, { armL: -1.7 + kick, armR: 1.7 - kick }); // two-handed, rapid
-    else Object.assign(pose, { armR: 2.5 - kick * 1.5, legL: -0.25, legR: 0.25 }); // feet planted, slow and steady
+    const v = man.reactions[1], rate = v === 1 ? 12 : v === 2 ? 4 : 7, kick = Math.pow(Math.max(0, Math.sin(p * rate)), 6) * 0.35;
+    if (v === 0) {
+      pose.armR = 2.0 - kick; // one-handed
+    } else if (v === 1) {
+      pose.armL = -1.7 + kick; // two-handed, rapid
+      pose.armR = 1.7 - kick;
+    } else {
+      pose.armR = 2.5 - kick * 1.5; // feet planted, slow and steady
+      pose.legL = -0.25;
+      pose.legR = 0.25;
+    }
   } else {
     const v = man.reactions[2];
-    if (v === 0) Object.assign(pose, { armL: -2.6, armR: 2.6, squash: 0.72 }); // crouched, arms over his head
-    else if (v === 1) Object.assign(pose, { armL: -0.6, armR: 0.6, squash: 0.62, legL: -0.5, legR: 0.5, sway: Math.sin(p * 30) * 0.04 }); // curled up, shaking
-    else Object.assign(pose, { armL: -2.9, armR: 2.9, sway: Math.sin(p * 4) * 0.2 }); // arms up, begging, swaying
+    if (v === 0) {
+      pose.armL = -2.6; // crouched, arms over his head
+      pose.armR = 2.6;
+      pose.squash = 0.72;
+    } else if (v === 1) {
+      pose.armL = -0.6; // curled up, shaking
+      pose.armR = 0.6;
+      pose.squash = 0.62;
+      pose.legL = -0.5;
+      pose.legR = 0.5;
+      pose.sway = Math.sin(p * 30) * 0.04;
+    } else {
+      pose.armL = -2.9; // arms up, begging, swaying
+      pose.armR = 2.9;
+      pose.sway = Math.sin(p * 4) * 0.2;
+    }
   }
   return pose;
 }

@@ -339,7 +339,8 @@ export class Play {
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     this.missiles.update(dt, this.landers, playing ? this.ship : null, this.#world, this.#random);
     const ship = playing ? this.ship : null;
-    this.abductions.update(dt, this.landers, this.men, ship, this.score.level);
+    // On the title screen the landers hunt as at the first level.
+    this.abductions.update(dt, this.landers, this.men, ship, playing ? this.score.level : 1);
     for (const m of this.men) {
       if (m.update(dt, ship, this.#random, realDt) === 'died') this.#manDies(m);
     }

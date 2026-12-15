@@ -28,7 +28,7 @@ interface Snapshot {
   stageScale: number;
 }
 
-type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; missile?: () => void; abduct?: () => void; extra?: () => void } };
+type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; missile?: () => void; abduct?: () => void; rescue?: () => void; extra?: () => void } };
 
 /** The title menu's items, in design pixels: the first sits at y 378, then every 40. */
 const MENU_ITEM = (i: number): { x: number; y: number } => ({ x: 640, y: 390 + i * 40 });
@@ -154,7 +154,7 @@ test('a missile hits the ship and an invader rams it: the next ship flies in, an
   expect(errors).toEqual([]);
 });
 
-test('a lander takes a man: it goes down to him, grabs him and carries him up', async ({ page }) => {
+test('a lander takes a man and carries him up; shot, it drops him, and the ship catches him', async ({ page }) => {
   const errors = await open(page, '?test');
   await page.keyboard.press('KeyX');
   await waitForMode(page, 'home');
@@ -165,6 +165,10 @@ test('a lander takes a man: it goes down to him, grabs him and carries him up', 
   expect((await snapshot(page)).menAlive).toBe(10);
   await page.evaluate(() => (window as TestWindow).spaceProtector?.abduct?.());
   await expect.poll(async () => (await snapshot(page)).menCarried, { timeout: 10000 }).toBeGreaterThan(0);
+  const score = (await snapshot(page)).score;
+  await page.evaluate(() => (window as TestWindow).spaceProtector?.rescue?.());
+  await expect.poll(async () => (await snapshot(page)).menCaught, { timeout: 3000 }).toBe(1);
+  expect((await snapshot(page)).score).toBeGreaterThan(score);
   expect(errors).toEqual([]);
 });
 

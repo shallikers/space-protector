@@ -79,9 +79,11 @@ export class Lander implements Target {
     this.mode = 'flying';
     this.prey = null;
     this.x = this.xd;
-    this.knots.fill(Math.max(tuning.landers.flightLow, Math.min(tuning.landers.flightHigh, this.y)));
+    const knot = Math.max(tuning.landers.flightLow, Math.min(tuning.landers.flightHigh, this.y));
+    this.knots.fill(knot);
     this.along = 0;
-    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0 });
+    // Any gap from its path goes into the steering push, so the spring eases it back rather than it jumping.
+    Object.assign(this, { ox: 0, oy: this.y - knot, pvx: 0, pvy: 0 });
   }
 
   /** A random height for the path. */

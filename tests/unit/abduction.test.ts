@@ -142,6 +142,18 @@ describe('abduction', () => {
     expect(man.y).toBe(GROUND_Y);
   });
 
+  it('keeps the lander spinning while it abducts, and lets it ease back onto its path with no jump', () => {
+    const { random, abductions, man, lander } = setUp();
+    abductions.update(STEP, [lander], [man], null, 1);
+    const t = lander.t;
+    run(abductions, [lander], [man], 30, random, null, () => !man.alive);
+    expect(lander.t).toBeGreaterThan(t + 5);
+    // Escaped at the top: on its next step it is still where it was.
+    const y = lander.y;
+    lander.update(STEP, random);
+    expect(Math.abs(lander.y - y)).toBeLessThan(2);
+  });
+
   it('gives up if its man is shot, and flies on', () => {
     const { random, abductions, man, lander } = setUp();
     run(abductions, [lander], [man], 30, random, null, () => lander.mode === 'rising');
@@ -224,6 +236,18 @@ describe('rescue', () => {
     expect(caught.every((m) => m.state === 'walking' || m.state === 'landing')).toBe(true);
     // 500 times the number set down together: 500, 1000, 1500.
     expect(points).toBe(tuning.rescue.setDownScore * (1 + 2 + 3));
+  });
+
+  it('never sets a man down on top of a man a lander is coming for', () => {
+    const random = seeded(12);
+    const abductions = new Abductions(random);
+    const man = falling(random);
+    man.catchOn(0);
+    const cowering = new Man();
+    cowering.stand(1000, random);
+    cowering.target(random);
+    run(abductions, [], [man, cowering], 2, random, ship(1000, GROUND_Y + tuning.ship.minHeight));
+    expect(man.state).toBe('caught');
   });
 
   it('makes a man set down celebrate before he walks on', () => {
