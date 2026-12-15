@@ -62,6 +62,20 @@ const NEAR_BLASTS: ReadonlyArray<readonly [Action, BlastSize]> = [
   ['blastBig', 'big'],
 ];
 
+/**
+ * One sweep's motion, for u from 0 to 1: position from 0 to 1, and speed in sweeps per unit of u.
+ * The speed rises over the first `ramp` of the sweep, holds, then falls over the last `ramp`.
+ * `pickup` shapes the rise: 1 is a straight line, and higher picks up quicker, then eases into top speed.
+ */
+export function sweepProfile(u: number, ramp: number, pickup: number): { pos: number; speed: number } {
+  const r = Math.min(0.5, Math.max(0.001, ramp)), p = Math.max(1, pickup), top = 1 / (1 - (2 * r) / (p + 1));
+  const rise = (x: number): number => top * (x - (r / (p + 1)) * (1 - (1 - x / r) ** (p + 1)));
+  const v = (x: number): number => top * (1 - (1 - x / r) ** p);
+  if (u < r) return { pos: rise(u), speed: v(u) };
+  if (u > 1 - r) return { pos: 1 - rise(1 - u), speed: v(1 - u) };
+  return { pos: top * ((r * p) / (p + 1) + u - r), speed: top };
+}
+
 export class Shell {
   mode: ShellMode = 'splash';
   /** Time in this mode. */
@@ -77,7 +91,7 @@ export class Shell {
   readonly themeChanged = new Signal<ThemeId>();
 
   #attract = 0;
-  #lastSweep = 1;
+  #themeSweep = 0;
   #homeBlast = 0.5;
   #homeCamV = 0;
   readonly #world: World;
@@ -140,7 +154,7 @@ export class Shell {
   goHome(): void {
     this.mode = 'home';
     this.t = 0;
-    this.#lastSweep = 1;
+    this.#themeSweep = 0;
     this.#play.toHome();
   }
 
@@ -184,12 +198,18 @@ export class Shell {
     const s = tuning.shell;
     const world = this.#world;
     const random = this.#random;
-    const phase = this.t * s.sweepRate;
-    this.#homeCamV = WORLD * 0.5 * s.sweepRate * Math.cos(phase);
-    world.camX = wrapX(WORLD * (0.5 + 0.5 * Math.sin(phase)));
-    const direction = Math.cos(phase) >= 0 ? 1 : -1;
-    if (direction !== this.#lastSweep) {
-      this.#lastSweep = direction;
+    // The camera sweeps between the first letter and the last, each in turn centred on screen.
+    // It starts on the S of SPACE, moving right. Each sweep picks up quickly, eases into a steady
+    // cruise, then eases out of it and slows into the turn.
+    const first = this.title[0]?.x ?? 0, last = this.title[this.title.length - 1]?.x ?? 0;
+    const span = last - first, sweeps = this.t / s.sweepTime, index = Math.floor(sweeps);
+    const { pos, speed } = sweepProfile(sweeps - index, s.sweepRamp, s.sweepPickup);
+    const direction = index % 2 === 0 ? 1 : -1;
+    world.camX = wrapX(direction > 0 ? first + span * pos : last - span * pos);
+    this.#homeCamV = (direction * span * speed) / s.sweepTime;
+    // The theme changes once per there-and-back, as the camera sets off again from the S.
+    if (index > 0 && index % 2 === 0 && index !== this.#themeSweep) {
+      this.#themeSweep = index;
       this.#attract = (this.#attract + 1) % LINEUP.length;
       this.setTheme(LINEUP[this.#attract] ?? LINEUP[0]);
       this.#blasts.clearFar();

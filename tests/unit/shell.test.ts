@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Blasts } from '../../src/game/Blasts';
 import { Play } from '../../src/game/Play';
 import { Settings } from '../../src/game/settings';
-import { Shell } from '../../src/game/Shell';
+import { Shell, sweepProfile } from '../../src/game/Shell';
 import { World } from '../../src/game/world';
 import { tuning } from '../../src/tuning';
 import { frame, memoryStore, seeded } from './helpers';
@@ -100,13 +100,13 @@ describe('the shell', () => {
     expect(testing.themeNote).toBeGreaterThan(0);
   });
 
-  it('shows a different theme on each sweep of attract mode', () => {
+  it('shows a different theme on each there-and-back of attract mode', () => {
     const { shell } = setUp();
     toHome(shell);
     const seen: string[] = [shell.theme];
     shell.themeChanged.connect((t) => seen.push(t));
-    const sweep = Math.PI / tuning.shell.sweepRate;
-    for (let t = 0; t < sweep * 3; t += 0.1) shell.update(0.1, frame());
+    const sweep = tuning.shell.sweepTime;
+    for (let t = 0; t < sweep * 6; t += 0.1) shell.update(0.1, frame());
     expect(seen.length).toBeGreaterThanOrEqual(3);
     expect(new Set(seen).size).toBe(seen.length);
   });
@@ -159,5 +159,18 @@ describe('the shell', () => {
     shell.update(1 / 60, frame({ pressed: ['home'] }));
     expect(shell.mode).toBe('home');
     expect(store.data.get('space-protector-high')).toBe('123456');
+  });
+});
+
+describe('the attract sweep motion', () => {
+  it('moves smoothly from end to end, with no jumps', () => {
+    let prev = sweepProfile(0, tuning.shell.sweepRamp, tuning.shell.sweepPickup);
+    expect(prev.pos).toBe(0);
+    for (let i = 1; i <= 1000; i++) {
+      const now = sweepProfile(i / 1000, tuning.shell.sweepRamp, tuning.shell.sweepPickup);
+      expect(Math.abs(now.pos - prev.pos)).toBeLessThan(0.003);
+      prev = now;
+    }
+    expect(prev.pos).toBeCloseTo(1, 6);
   });
 });
