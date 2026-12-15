@@ -24,7 +24,7 @@ import { Play } from '../game/Play';
 import { Settings } from '../game/settings';
 import { Shell } from '../game/Shell';
 import { isTestMode } from '../game/testMode';
-import { relF, rel, VH, VW, WORLD, World } from '../game/world';
+import { relF, rel, VH, VW, WORLD, World, wrapX } from '../game/world';
 import { HudView } from '../hud/HudView';
 import { OverlayView } from '../hud/OverlayView';
 import { STAGE_W, CONSOLE_H } from '../hud/layout';
@@ -183,13 +183,13 @@ export class SpaceProtector {
     this.play.checkHits();
   }
 
-  /** Test mode only: drops the shield and launches a missile at the ship from a little way off, so tests can see a missile hit. */
+  /** Test mode only: drops the shield and launches a missile head-on at the ship from a little way in front, so tests can see a missile hit. */
   testMissile(): void {
     const ship = this.play.ship, m = this.play.missiles.missiles[0];
     if (this.shell.mode !== 'play' || !ship.alive || !m) return;
     ship.shield = 0;
     ship.flyIn = 0;
-    Object.assign(m, { alive: true, x: ship.x, y: ship.y + 80, vx: 0, vy: -missileSpeed(), life: tuning.missiles.life, burst: 0, owner: null });
+    Object.assign(m, { alive: true, x: wrapX(ship.x + ship.facing * 80), y: ship.y, vx: -ship.facing * missileSpeed(), vy: 0, life: tuning.missiles.life, burst: 0, owner: null });
   }
 
   /** Test mode only: one more ship and smart bomb, as when the biome changes. */
