@@ -214,6 +214,8 @@ describe('lives', () => {
   it('gives one more ship and smart bomb when the biome changes, and not between', () => {
     const { play, shell } = setUp();
     const clear = (): void => {
+      // This test is about lives, not hits: keep the idle ship shielded from new landers.
+      play.ship.shield = 99;
       for (const l of play.landers) l.alive = false;
       for (const e of play.eggs) e.alive = false;
       run(shell, tuning.game.levelPause + 0.1);
