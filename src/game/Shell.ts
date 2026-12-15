@@ -188,9 +188,13 @@ export class Shell {
     // each in turn centred on screen. It starts on the S of SPACE, moving right.
     const first = this.title[0]?.x ?? 0, last = this.title[this.title.length - 1]?.x ?? 0;
     const mid = (first + last) / 2, half = (last - first) / 2, rate = Math.PI / s.sweepTime;
-    const phase = this.t * rate;
-    this.#homeCamV = half * rate * Math.sin(phase);
-    world.camX = wrapX(mid - half * Math.cos(phase));
+    const phase = this.t * rate, k = s.sweepElastic;
+    // A plain swing runs -1 to 1. Squeezing it through tanh keeps it longer near each end and speeds up the middle.
+    const swing = -Math.cos(phase), norm = k > 0 ? Math.tanh(k) : 1;
+    const pos = k > 0 ? Math.tanh(k * swing) / norm : swing;
+    const slope = k > 0 ? (k * (1 - Math.tanh(k * swing) ** 2)) / norm : 1;
+    this.#homeCamV = half * rate * Math.sin(phase) * slope;
+    world.camX = wrapX(mid + half * pos);
     const direction = Math.sin(phase) >= 0 ? 1 : -1;
     if (direction !== this.#lastSweep) {
       this.#lastSweep = direction;
