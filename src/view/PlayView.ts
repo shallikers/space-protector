@@ -298,9 +298,13 @@ export class PlayView {
       m.dark.color.setHex(colours.dark);
       if (l.mutant) {
         // A mutant spins faster, its dome flashes red, and its legs swing about.
-        m.root.rotation.y = l.t * 4.5;
-        m.dome.emissive.setHex(Math.sin(l.t * 14) > 0 ? 0xff2a4a : 0x330010);
-        m.claws.forEach((c, k) => (c.rotation.z = -0.35 + Math.sin(l.t * 9 + k * 2.1) * 0.45));
+        const mu = tuning.mutants;
+        m.root.rotation.y = l.t * mu.spin;
+        m.dome.emissive.setHex(Math.sin(l.t * mu.flashRate) > 0 ? 0xff2a4a : 0x330010);
+        for (let k = 0; k < m.claws.length; k++) {
+          const c = m.claws[k];
+          if (c) c.rotation.z = -0.35 + Math.sin(l.t * mu.legRate + k * 2.1) * mu.legSwing;
+        }
         return;
       }
       m.dome.emissive.setHex(0x333333);
