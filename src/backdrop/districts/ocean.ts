@@ -15,7 +15,7 @@ function starship(t: number): void {
     return [Math.cos(a) * rx, Math.sin(a) * ry * (1 + egg * Math.cos(a)), a] as const;
   });
   // the ship has rolled on its long axis: a mark at angle `th` round the hull (0 is the top) is seen at th + ROLL
-  const ROLL = 0.55;
+  const ROLL = 1.07;
   const at = (x: number, th: number): number => -top(x) * Math.cos(th + ROLL);
   /** A band painted on the hull between two angles, from x0 to x1, following its curve. */
   const band = (x0: number, x1: number, th0: number, th1: number, col: string | CanvasGradient): void => {
@@ -23,12 +23,12 @@ function starship(t: number): void {
     poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
   };
   // four thrusters set deep into the back of the hull, so only their rear ends show:
-  // two big ones top and bottom, and two smaller ones between them that reach a little further back
+  // two big ones in the middle, and two smaller ones outside them that stay closer in
   const THR = [
-    { y: 62, r: 30, end: 344, big: true, lit: false },
-    { y: 17, r: 15, end: 360, big: false, lit: false },
-    { y: -17, r: 15, end: 360, big: false, lit: true },
-    { y: -62, r: 30, end: 344, big: true, lit: true },
+    { y: 76, r: 15, end: 326, big: false, lit: false },
+    { y: 31, r: 30, end: 348, big: true, lit: false },
+    { y: -31, r: 30, end: 348, big: true, lit: true },
+    { y: -76, r: 15, end: 326, big: false, lit: true },
   ];
   const thr = ({ y: ny, r: tr, end, big, lit }: (typeof THR)[number]): void => {
     if (big) poly([[230, ny], [282, ny - Math.sign(ny) * 62], [306, ny - Math.sign(ny) * 62], [280, ny]], lit ? '#5A6478' : '#2A303C');
@@ -116,7 +116,7 @@ function starship(t: number): void {
   glowDisc(-184, at(-184, 0.4), 34, 'rgba(90,220,255,A)', 0.25);
   // aerials standing up from the top of the hull
   for (let k = 0; k < 4; k++) {
-    const x = 40 + k * 18, y = at(x, -ROLL + 0.12);
+    const x = 40 + k * 18, y = at(x, -0.43);
     bg.strokeStyle = '#8A94A4';
     bg.lineWidth = 1.5;
     bg.beginPath();
