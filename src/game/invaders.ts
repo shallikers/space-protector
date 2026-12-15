@@ -5,6 +5,7 @@
  * alive, and spawning reuses a free one, so nothing is created during play.
  */
 import { tuning } from '../tuning';
+import type { Man } from './men';
 import { GROUND_Y, rel, VH, WORLD, wrapX } from './world';
 
 export type Random = () => number;
@@ -15,6 +16,8 @@ export interface Target {
   /** Where it is drawn and hit, along the world. */
   readonly hitX: number;
   y: number;
+  /** The height it is hit at, if not `y`. */
+  readonly hitY?: number;
 }
 
 /** A Catmull-Rom spline: a smooth curve through p1 and p2, shaped by p0 before and p3 after, for u from 0 to 1. */
@@ -49,6 +52,10 @@ export class Lander implements Target {
   /** Time until its next volley of missiles, and whether that volley is the cross rather than the plus. */
   fireIn = 0;
   diagonal = false;
+  /** Flying its path, going down for a man, or rising with him. */
+  mode: 'flying' | 'descending' | 'rising' = 'flying';
+  /** The man it is abducting. */
+  prey: Man | null = null;
 
   get hitX(): number {
     return this.xd;
@@ -63,8 +70,18 @@ export class Lander implements Target {
     for (let i = 0; i < 4; i++) this.knots[i] = Lander.height(random);
     this.leg = Lander.legLength(random);
     this.along = random() * this.leg;
-    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0 });
+    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0, mode: 'flying', prey: null });
     this.#place();
+  }
+
+  /** Back to flying its path from where it is now, after an abduction. */
+  resumeFlight(): void {
+    this.mode = 'flying';
+    this.prey = null;
+    this.x = this.xd;
+    this.knots.fill(Math.max(tuning.landers.flightLow, Math.min(tuning.landers.flightHigh, this.y)));
+    this.along = 0;
+    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0 });
   }
 
   /** A random height for the path. */
@@ -133,7 +150,8 @@ interface Obstacle {
  */
 export function steerLanders(landers: readonly Lander[], others: ReadonlyArray<readonly Obstacle[]>, dt: number, random: Random): void {
   for (const a of landers) {
-    if (!a.alive) continue;
+    // An abducting lander moves in a straight line, so the flock does not steer it.
+    if (!a.alive || a.mode !== 'flying') continue;
     push.x = 0;
     push.y = 0;
     for (const o of landers) pushAway(a, o);

@@ -44,7 +44,7 @@ export class Laser {
     for (const t of targets) {
       if (!t.target.alive) continue;
       const along = rel(t.target.hitX, beam.x) * beam.dir;
-      if (along > -l.hitBehind && along < beam.len && Math.abs(t.target.y - beam.y) < t.reach) hits.push(t);
+      if (along > -l.hitBehind && along < beam.len && Math.abs((t.target.hitY ?? t.target.y) - beam.y) < t.reach) hits.push(t);
     }
     return hits;
   }

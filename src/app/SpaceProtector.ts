@@ -59,6 +59,9 @@ export interface GameSnapshot {
   bombs: number;
   shipAlive: boolean;
   menDropping: number;
+  menAlive: number;
+  menCarried: number;
+  menCaught: number;
   frames: number;
   stageScale: number;
 }
@@ -192,6 +195,14 @@ export class SpaceProtector {
     Object.assign(m, { alive: true, x: wrapX(ship.x + ship.facing * 80), y: ship.y, vx: -ship.facing * missileSpeed(), vy: 0, life: tuning.missiles.life, burst: 0, owner: null });
   }
 
+  /** Test mode only: puts a lander just above a man on the ground, so tests can see an abduction. */
+  testAbduct(): void {
+    const man = this.play.men.find((m) => m.state === 'walking'), lander = this.play.landers.find((l) => l.alive && l.mode === 'flying');
+    if (this.shell.mode !== 'play' || !man || !lander) return;
+    lander.resumeFlight();
+    Object.assign(lander, { x: man.x, xd: man.x, y: man.y + tuning.abduction.grabHeight + 20, vx: 0 });
+  }
+
   /** Test mode only: one more ship and smart bomb, as when the biome changes. */
   testExtra(): void {
     this.play.score.gainBiome();
@@ -220,6 +231,9 @@ export class SpaceProtector {
       bombs: p.score.bombs,
       shipAlive: p.ship.alive,
       menDropping: p.men.filter((m) => m.state === 'dropping').length,
+      menAlive: p.men.filter((m) => m.alive).length,
+      menCarried: p.men.filter((m) => m.state === 'carried').length,
+      menCaught: p.men.filter((m) => m.state === 'caught').length,
       frames: this.#frames,
       stageScale: this.stage.scale,
     };

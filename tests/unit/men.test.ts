@@ -117,10 +117,11 @@ describe('the men in play', () => {
   it('parachute in again at the next level', () => {
     const play = setUp();
     play.start('planetoid');
-    for (let i = 0; i < 4 * 60; i++) play.updateField(1 / 60, true);
-    expect(play.men.every((m) => m.state === 'walking')).toBe(true);
+    // Clear the field first, so no lander comes for a man while they land.
     for (const l of play.landers) l.alive = false;
     for (const e of play.eggs) e.alive = false;
+    for (let i = 0; i < 4 * 60; i++) play.updateField(1 / 60, true);
+    expect(play.men.every((m) => m.state === 'walking')).toBe(true);
     play.ship.flyIn = 0;
     play.ship.shield = 99;
     const level = play.score.level;

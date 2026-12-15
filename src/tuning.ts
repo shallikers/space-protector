@@ -104,6 +104,7 @@ export const tuning = {
     hitDarts: 14,
     hitLanders: 22,
     hitEggs: 30,
+    hitMen: 12,
     /** How far behind the nose a target can still be hit. */
     hitBehind: 12,
   },
@@ -194,6 +195,56 @@ export const tuning = {
     /** He waves when the ship passes this close, for this long. */
     waveReach: 160,
     waveTime: 1.6,
+    /** How far above his feet his middle is, where the laser hits him. */
+    middle: 11,
+    /** Falling with no parachute: gentle gravity, his top speed, and the fall that kills him. */
+    gravity: 70,
+    fallMax: 120,
+    deadlyFall: 150,
+    /** When a lander comes for him: how long he points, then fires his little gun, before he cowers. */
+    pointTime: 0.9,
+    gunTime: 1.2,
+    /** Set down: how long he celebrates with his arms up. */
+    celebrateTime: 1.4,
+  },
+
+  abduction: {
+    /** How many men can be taken at once: this many at first, one more each biome, up to the most. */
+    startLimit: 2,
+    maxLimit: 4,
+    /** A lander starts an abduction when it passes this close over a man. */
+    startReach: 10,
+    /** Its slow, straight moves: down to the man, and up with him. */
+    descendSpeed: 55,
+    riseSpeed: 42,
+    /** How far above his feet the lander's centre is when it grabs him, and where he hangs while carried. */
+    grabHeight: 40,
+    carryDrop: 36,
+    /** He freezes in the beam once the lander is this close to grabbing him. */
+    freezeGap: 30,
+  },
+
+  rescue: {
+    /** How far the ship reaches out to catch a falling man. */
+    reach: 8,
+    /** Hanging from the cable: how far below the ship his feet are, where the first man holds on, and how much further forward each next man holds. */
+    hangDrop: 52,
+    firstHold: -14,
+    holdStep: 15,
+    /** How quickly a man slides to his place on the cable. */
+    holdFollow: 8,
+    /** His legs swing with the ship: how far for its speed, how stiff the swing is, and how quickly it settles. */
+    swingPerSpeed: 0.0006,
+    swingStiffness: 30,
+    swingDamping: 3,
+    /** Set down: the men let go once their feet are this close to the ground, one every this many seconds. */
+    setDownHeight: 14,
+    letGoGap: 0.35,
+    /** Each lands at least this share of the view's width from any man on the ground. */
+    spacing: 0.05,
+    /** Points: catching a man, and setting one down, times the number set down together. */
+    catchScore: 500,
+    setDownScore: 500,
   },
 
   smartBombs: 3,

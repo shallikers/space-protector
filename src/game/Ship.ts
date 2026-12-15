@@ -52,6 +52,10 @@ export class Ship {
   /** Speed along the way the ship faces. Never negative. */
   speed: number = tuning.ship.cruise;
   facing: 1 | -1 = 1;
+  /** Its speed along the world, signed by the way it faces. */
+  get vx(): number {
+    return this.facing * this.speed;
+  }
   /** The ship's turn about the vertical: 0 facing right, π facing left. */
   yaw = 0;
   /** How far through a turn the ship is, from 0 to 1. 1 means not turning. */

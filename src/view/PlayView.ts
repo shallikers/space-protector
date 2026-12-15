@@ -1,5 +1,6 @@
 /**
- * The 3D view of play: the ship, the landers, eggs, darts and men, the title
+ * The 3D view of play: the ship, the landers and their beams, eggs, darts and
+ * men, the cable the rescued men hang from, the title
  * letters, the laser beams, the dynamite in flight and the white flash of the
  * smart bomb. It reads the rules each frame and places every model relative to
  * the camera, so the world wraps with no join.
@@ -9,7 +10,7 @@
 import * as THREE from 'three';
 import type { Play } from '../game/Play';
 import type { Shell } from '../game/Shell';
-import { rel, VH, VW, type World } from '../game/world';
+import { GROUND_Y, rel, VH, VW, type World } from '../game/world';
 import { morseOn } from '../game/invaders';
 import { tuning } from '../tuning';
 import { glowMat } from './materials';
@@ -36,6 +37,46 @@ import {
   CHUTE_HEIGHT,
 } from './models';
 import type { Man } from '../game/men';
+
+/** How high a man's hands are above his feet, in model units, with his arms up. */
+const HANDS_UP = 1.42;
+
+/** A man's limbs and body, for a pose. */
+interface Pose {
+  armL: number;
+  armR: number;
+  legL: number;
+  legR: number;
+  squash: number;
+  sway: number;
+}
+
+/**
+ * How a man reacts when a lander comes for him: he points at it, fires his
+ * little gun, then cowers. Each has three versions, picked when it comes.
+ */
+function reaction(man: Man, p: number): Pose {
+  const m = tuning.men, t = man.t;
+  const pose: Pose = { armL: -0.12, armR: 0.12, legL: 0, legR: 0, squash: 1, sway: 0 };
+  if (t < m.pointTime) {
+    const v = man.reactions[0];
+    if (v === 0) pose.armR = 2.4; // one arm, pointing up
+    else if (v === 1) Object.assign(pose, { armL: -2.3, armR: 2.3 }); // both arms, pointing up
+    else Object.assign(pose, { armR: 2.2 + Math.sin(p * 14) * 0.25, squash: 1 + Math.max(0, Math.sin(p * 12)) * 0.08 }); // jumping up and down, jabbing a finger
+  } else if (t < m.pointTime + m.gunTime) {
+    // The little gun: a sharp kick back on each shot, which does no harm.
+    const v = man.reactions[1], rate = [7, 12, 4][v] ?? 7, kick = Math.pow(Math.max(0, Math.sin(p * rate)), 6) * 0.35;
+    if (v === 0) pose.armR = 2.0 - kick; // one-handed
+    else if (v === 1) Object.assign(pose, { armL: -1.7 + kick, armR: 1.7 - kick }); // two-handed, rapid
+    else Object.assign(pose, { armR: 2.5 - kick * 1.5, legL: -0.25, legR: 0.25 }); // feet planted, slow and steady
+  } else {
+    const v = man.reactions[2];
+    if (v === 0) Object.assign(pose, { armL: -2.6, armR: 2.6, squash: 0.72 }); // crouched, arms over his head
+    else if (v === 1) Object.assign(pose, { armL: -0.6, armR: 0.6, squash: 0.62, legL: -0.5, legR: 0.5, sway: Math.sin(p * 30) * 0.04 }); // curled up, shaking
+    else Object.assign(pose, { armL: -2.9, armR: 2.9, sway: Math.sin(p * 4) * 0.2 }); // arms up, begging, swaying
+  }
+  return pose;
+}
 
 /** The letters of GAME OVER, with a gap between the words. */
 const GAME_OVER = 'GAME OVER';
@@ -64,6 +105,10 @@ export class PlayView {
   readonly #darts: DartModel[];
   readonly #men: ManModel[];
   readonly #missiles: MissileModel[];
+  /** Each lander's beam of light, shining down while it abducts. */
+  readonly #beamsDown: Array<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>;
+  /** The short cables under the ship, one for each man hanging on. */
+  readonly #cables: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   readonly #title: THREE.Mesh[];
   readonly #beams: BeamModel[];
   readonly #bomb: DynamiteModel;
@@ -92,6 +137,24 @@ export class PlayView {
     this.#darts = play.swarm.darts.map(() => add(makeDart(), tuning.darts.scale));
     this.#men = play.men.map(() => add(makeMan(), tuning.men.scale));
     this.#missiles = play.missiles.missiles.map(() => add(makeMissile(), tuning.missiles.scale));
+    // The beam: a flat glowing wedge, narrow at the lander and wide at the bottom, just behind the lander.
+    const wedge = new THREE.BufferGeometry();
+    // Bright at the top, fading towards the bottom. Wound to face the camera.
+    wedge.setAttribute('position', new THREE.Float32BufferAttribute([-0.25, 0, 0, 0.6, -1, 0, 0.25, 0, 0, -0.25, 0, 0, -0.6, -1, 0, 0.6, -1, 0], 3));
+    wedge.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 0.15, 0.15, 0.15, 1, 1, 1, 1, 1, 1, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15], 3));
+    this.#beamsDown = play.landers.map(() => {
+      const m = glowMat(0x9dffb0);
+      m.vertexColors = true;
+      const mesh = new THREE.Mesh(wedge, m);
+      mesh.visible = false;
+      scene.add(mesh);
+      return mesh;
+    });
+    const cableGeo = new THREE.BufferGeometry();
+    cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(play.men.length * 6).fill(0), 3));
+    this.#cables = new THREE.LineSegments(cableGeo, new THREE.LineBasicMaterial({ color: 0xd6dbe6 }));
+    this.#cables.frustumCulled = false;
+    scene.add(this.#cables);
     const face = goldFace(), side = goldSide();
     this.#title = shell.title.map((letter) => {
       const m = new THREE.Mesh(glyphGeometry(letter.ch) ?? undefined, [face, side]);
@@ -195,7 +258,21 @@ export class PlayView {
       if (!l.alive) return;
       place(m.root, l.xd, l.y, DEPTH.lander(i));
       m.root.rotation.y = l.t * 1.2;
-      for (const c of m.claws) c.rotation.z = -0.15 - l.clawOpen * 0.4;
+      // Abducting, the legs reach down and close round the man.
+      const open = l.mode === 'flying' ? l.clawOpen : l.mode === 'descending' ? 1 : 0;
+      for (const c of m.claws) c.rotation.z = -0.15 - open * 0.4;
+    });
+    play.landers.forEach((l, i) => {
+      const b = this.#beamsDown[i];
+      if (!b) return;
+      const on = l.alive && l.mode !== 'flying';
+      b.visible = on;
+      if (!on) return;
+      // Down to the ground while it descends, and round the man while it carries him.
+      const bottom = l.mode === 'descending' ? GROUND_Y : (l.prey?.y ?? GROUND_Y) - 6;
+      place(b, l.xd, l.y - 8, DEPTH.lander(i) - DEPTH.beamBehind);
+      b.scale.set(tuning.landers.scale * 2.2, Math.max(1, l.y - 8 - bottom), 1);
+      b.material.opacity = 0.32 + Math.sin(l.t * 9) * 0.06;
     });
     play.eggs.forEach((e, i) => {
       const m = this.#eggs[i];
@@ -225,13 +302,25 @@ export class PlayView {
       m.root.rotation.z = Math.atan2(ms.vy, ms.vx);
       m.jet.scale.set(1, 0.6 + ms.burst * 1.8 + Math.random() * 0.25, 1);
     });
+    const cable = this.#cables.geometry.getAttribute('position') as THREE.BufferAttribute;
+    let cables = 0;
     play.men.forEach((man, i) => {
       const m = this.#men[i];
       if (!m) return;
-      m.root.visible = true;
+      m.root.visible = man.alive;
+      if (!man.alive) return;
       place(m.root, man.x, man.y - 10, DEPTH.man(i));
       this.#poseMan(man, m, i, realDt);
+      if (man.state === 'caught' && ship.alive) {
+        // A short cable from the ship's underside down to his hands.
+        const top = m.root.position.x;
+        cable.setXYZ(cables * 2, top, ship.y - 8, DEPTH.man(i));
+        cable.setXYZ(cables * 2 + 1, top, man.y - 10 + HANDS_UP * tuning.men.scale, DEPTH.man(i));
+        cables++;
+      }
     });
+    this.#cables.geometry.setDrawRange(0, cables * 2);
+    cable.needsUpdate = true;
     shell.title.forEach((letter, i) => {
       const m = this.#title[i];
       if (!m) return;
@@ -297,6 +386,37 @@ export class PlayView {
         swing = Math.sin(p * 3) * 0.25;
         sway = Math.sin(p * 1.8) * 0.18 * man.chute;
       }
+    } else if (man.state === 'targeted') {
+      face = 0;
+      ({ armL, armR, legL, legR, squash, sway } = reaction(man, p));
+    } else if (man.state === 'beamed') {
+      // Frozen in the beam, arms out.
+      face = 0;
+      armL = -1.5;
+      armR = 1.5;
+      sway = Math.sin(p * 20) * 0.03;
+    } else if (man.state === 'carried') {
+      // Kicking his legs and reaching down.
+      face = 0;
+      armL = -0.35 + Math.sin(p * 6) * 0.15;
+      armR = 0.35 - Math.sin(p * 6.5) * 0.15;
+      swing = Math.sin(p * 14) * 0.7;
+    } else if (man.state === 'falling') {
+      // Flailing and tumbling slowly.
+      face = 0;
+      armL = -1.6 + Math.sin(p * 11) * 0.7;
+      armR = 1.6 + Math.sin(p * 12) * 0.7;
+      legL = -0.3 + Math.sin(p * 9) * 0.4;
+      legR = 0.3 - Math.sin(p * 10) * 0.4;
+      sway = Math.sin(man.t * 1.7) * 0.35;
+    } else if (man.state === 'caught') {
+      // Holding the cable, legs swinging with the ship.
+      face = 0;
+      armL = -2.95;
+      armR = 2.95;
+      legL = Math.sin(p * 3) * 0.1;
+      legR = -Math.sin(p * 3.4) * 0.1;
+      sway = man.swing;
     } else if (man.state === 'landing') {
       face = 0;
       const bend = 1 - Math.min(1, man.t / t.landTime);
@@ -305,6 +425,12 @@ export class PlayView {
       legR = 0.35 * bend;
       armL = -0.12 - 0.6 * bend;
       armR = 0.12 + 0.6 * bend;
+    } else if (man.celebrate > 0) {
+      // Set down: both arms up, celebrating.
+      face = 0;
+      armL = -2.7 - Math.sin(p * 10) * 0.3;
+      armR = 2.7 + Math.sin(p * 10) * 0.3;
+      squash = 1 + Math.max(0, Math.sin(p * 10)) * 0.06;
     } else if (man.wave > 0) {
       face = 0;
       armR = 2.6 + Math.sin(p * 9) * 0.45;
@@ -312,16 +438,19 @@ export class PlayView {
       // Walking: legs and arms swing forwards and back.
       swing = Math.sin(p * 7);
     }
-    m.armL.rotation.set(man.state === 'walking' && man.wave <= 0 ? -swing * 0.45 : 0, 0, armL);
-    m.armR.rotation.set(man.state === 'walking' && man.wave <= 0 ? swing * 0.45 : 0, 0, armR);
-    m.legL.rotation.set(man.state === 'walking' && man.wave <= 0 ? swing * 0.5 : swing, 0, legL);
-    m.legR.rotation.set(man.state === 'walking' && man.wave <= 0 ? -swing * 0.5 : -swing, 0, legR);
+    const striding = man.state === 'walking' && man.wave <= 0 && man.celebrate <= 0;
+    m.armL.rotation.set(striding ? -swing * 0.45 : 0, 0, armL);
+    m.armR.rotation.set(striding ? swing * 0.45 : 0, 0, armR);
+    m.legL.rotation.set(striding ? swing * 0.5 : swing, 0, legL);
+    m.legR.rotation.set(striding ? -swing * 0.5 : -swing, 0, legR);
     m.figure.scale.y = squash;
     m.hang.rotation.z = sway;
     // Turn smoothly towards the way he faces: three-quarters on when walking, to the front otherwise.
     const turn = this.#manTurn[i] ?? 0;
     this.#manTurn[i] = turn + (face - turn) * Math.min(1, realDt * 6);
     m.root.rotation.y = this.#manTurn[i] ?? 0;
+    // Falling, he turns slowly over as he goes.
+    if (man.state === 'falling') m.root.rotation.y = man.t * 2.4;
 
     // The parachute: packed in free fall, popping open, then crumpling and fading after landing.
     const crumple = man.state === 'dropping' ? 0 : Math.min(1, man.landed / t.crumpleTime);

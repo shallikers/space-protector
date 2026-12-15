@@ -24,6 +24,8 @@ export const DEPTH = {
   /** A lander's ring is 40 deep. */
   lander: (i: number): number => 60 + i * 44,
   /** The ship reaches 56 either way as it turns, so it has room to 574 behind and 686 in front. */
+  /** A lander's beam, just behind it, in the gap before the next lander's slot. */
+  beamBehind: 22,
   ship: 630,
   beam: 700,
   explosionShards: 720,

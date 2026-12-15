@@ -127,7 +127,8 @@ export class Missiles {
     }
     if (!ship?.alive) return;
     for (const l of landers) {
-      if (!l.alive || !world.onScreen(l.xd)) continue;
+      // Only a lander flying its path fires. While abducting, it holds its fire.
+      if (!l.alive || l.mode !== 'flying' || !world.onScreen(l.xd)) continue;
       l.fireIn -= dt;
       const lined = lineUp(l.xd, l.y, ship);
       if (lined >= 0 && !this.inFlight(l)) {
