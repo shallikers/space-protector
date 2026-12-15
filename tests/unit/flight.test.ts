@@ -107,6 +107,7 @@ describe('nothing passes through anything', () => {
     const band = (n: number, at: (i: number) => number, deep: number): { slots: number[]; deep: number } => ({ slots: Array.from({ length: n }, (_, i) => at(i)), deep });
     const bands = [
       band(tuning.darts.max, DEPTH.dart, 0.32 * tuning.darts.scale),
+      band(tuning.missiles.pool, DEPTH.missile, 0.24 * tuning.missiles.scale),
       band(tuning.eggs.count, DEPTH.egg, 1.8 * tuning.eggs.scale),
       // A man's parachute as it crumples: radius 1.15, spread by 1.3.
       band(tuning.men.count, DEPTH.man, 2 * 1.15 * 1.3 * tuning.men.scale),

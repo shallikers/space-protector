@@ -9,6 +9,7 @@
  *   ├── Landers, Eggs        (pools)
  *   ├── Swarm                (a pool of darts, flying as a boids flock)
  *   ├── Men                  (parachute in at each level, then walk and wave)
+ *   ├── Missiles             (a pool, fired by the landers)
  *   ├── Laser                (a pool of beams)
  *   ├── SmartBomb
  *   └── Score
@@ -26,6 +27,7 @@ import { CameraRig } from './CameraRig';
 import { Egg, Lander, type Random, steerLanders, Swarm, type Target } from './invaders';
 import { Man } from './men';
 import { Laser } from './Laser';
+import { Missiles } from './Missiles';
 import type { FlightModelName } from './settings';
 import { pilotCommand, Ship } from './Ship';
 import { rel, type World } from './world';
@@ -127,6 +129,7 @@ export class Play {
   readonly swarm = new Swarm();
   readonly men: Man[];
   readonly laser: Laser;
+  readonly missiles = new Missiles();
   readonly bomb = new SmartBomb();
   readonly score = new Score();
   /** Emitted with the new level number when a level is cleared and the next begins. */
@@ -186,6 +189,7 @@ export class Play {
     for (const l of this.landers) l.alive = false;
     for (const e of this.eggs) e.alive = false;
     this.swarm.clear();
+    this.missiles.clear();
     this.laser.clear();
     this.#world.timeScale = 1;
     Man.places(this.men.length, this.#random).forEach((x, i) => this.men[i]?.stand(x, this.#random));
@@ -197,6 +201,7 @@ export class Play {
     this.score.reset();
     this.bomb.reset();
     this.laser.clear();
+    this.missiles.clear();
     this.ship.reset(flightModel);
     this.camera.snap();
     this.ship.startFlyIn();
@@ -260,10 +265,17 @@ export class Play {
     const ship = this.ship;
     if (!ship.alive || ship.shield > 0) return;
     const hit = this.touching();
-    if (!hit) return;
-    // A rammed egg is destroyed before it can hatch.
-    this.kill(hit.target, hit.kind, true);
-    this.loseShip();
+    if (hit) {
+      // A rammed egg is destroyed before it can hatch.
+      this.kill(hit.target, hit.kind, true);
+      this.loseShip();
+      return;
+    }
+    const missile = this.missiles.touching(ship);
+    if (missile) {
+      missile.alive = false;
+      this.loseShip();
+    }
   }
 
   /** The ship is lost: it breaks apart, time slows, and one ship comes off the count. */
@@ -307,6 +319,7 @@ export class Play {
     steerLanders(this.landers, this.#obstacles, dt, this.#random);
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
+    this.missiles.update(dt, this.landers, playing ? this.ship : null, this.#world, this.#random);
     const ship = playing ? this.ship : null;
     for (const m of this.men) m.update(dt, ship, this.#random, realDt);
     this.laser.update(dt);
@@ -334,7 +347,10 @@ export class Play {
   };
 
   #spawnField(): void {
-    for (const l of this.landers) l.spawn(this.#random);
+    for (const l of this.landers) {
+      l.spawn(this.#random);
+      this.missiles.arm(l, this.#random);
+    }
     for (const e of this.eggs) e.spawn(this.#random);
   }
 }

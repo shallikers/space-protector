@@ -46,6 +46,9 @@ export class Lander implements Target {
   oy = 0;
   pvx = 0;
   pvy = 0;
+  /** Time until its next volley of missiles, and whether that volley is the cross rather than the plus. */
+  fireIn = 0;
+  diagonal = false;
 
   get hitX(): number {
     return this.xd;
