@@ -1,0 +1,246 @@
+/**
+ * The invaders, the eggs, the swarm and the men: their rules, with no drawing.
+ *
+ * Each kind lives in a fixed pool, made once. Killing one only marks it as not
+ * alive, and spawning reuses a free one, so nothing is created during play.
+ */
+import { tuning } from '../tuning';
+import { GROUND_Y, rel, VH, WORLD, wrapX } from './world';
+
+export type Random = () => number;
+
+/** Something that can be shot: it has a place in the world and is alive or not. */
+export interface Target {
+  alive: boolean;
+  /** Where it is drawn and hit, along the world. */
+  readonly hitX: number;
+  y: number;
+}
+
+export class Lander implements Target {
+  alive = false;
+  x = 0;
+  y = 0;
+  /** The weaving position it is drawn and hit at. */
+  xd = 0;
+  baseY = 0;
+  t = 0;
+  vx = 0;
+  readonly seed: number;
+
+  constructor(random: Random) {
+    this.seed = random() * 10;
+  }
+
+  get hitX(): number {
+    return this.xd;
+  }
+
+  spawn(random: Random): void {
+    const l = tuning.landers;
+    this.alive = true;
+    this.x = random() * WORLD;
+    this.baseY = l.minY + random() * l.rangeY;
+    this.t = random() * 10;
+    this.vx = (random() < 0.5 ? -1 : 1) * l.drift * (0.6 + random() * 0.8);
+    this.#place();
+  }
+
+  update(dt: number): void {
+    this.t += dt;
+    this.x = wrapX(this.x + this.vx * dt);
+    this.#place();
+  }
+
+  /** How far open the claws are, from 0 to 1. */
+  get clawOpen(): number {
+    return (Math.sin(this.t * 1.4) + 1) / 2;
+  }
+
+  #place(): void {
+    const l = tuning.landers;
+    this.y = this.baseY + Math.sin(this.t * 1.3 + this.seed) * l.bob;
+    this.xd = this.x + Math.sin(this.t * 0.6 + this.seed) * l.weave;
+  }
+}
+
+/** The Morse code for the letters the egg lights spell. */
+const MORSE: Readonly<Record<string, string>> = { P: '.--.', R: '.-.', O: '---', T: '-', E: '.', C: '-.-.' };
+
+/** The egg light's pattern: a list of [on, length in dots], with the usual Morse gaps. */
+export function morseSequence(word: string): Array<[0 | 1, number]> {
+  const sequence: Array<[0 | 1, number]> = [];
+  for (const ch of word) {
+    const code = MORSE[ch] ?? '';
+    [...code].forEach((symbol, i) => {
+      sequence.push([1, symbol === '.' ? 1 : 3]);
+      if (i < code.length - 1) sequence.push([0, 1]);
+    });
+    sequence.push([0, 3]);
+  }
+  // A longer gap before the word repeats.
+  const last = sequence[sequence.length - 1];
+  if (last) last[1] = 7;
+  return sequence;
+}
+
+const EGG_MORSE = morseSequence(tuning.eggs.morseWord);
+const EGG_MORSE_TOTAL = EGG_MORSE.reduce((sum, [, n]) => sum + n, 0);
+
+/** True if the egg light is on at a given time. */
+export function morseOn(t: number): boolean {
+  let u = (t / tuning.eggs.morseDot) % EGG_MORSE_TOTAL;
+  for (const [on, n] of EGG_MORSE) {
+    if (u < n) return on === 1;
+    u -= n;
+  }
+  return false;
+}
+
+export class Egg implements Target {
+  alive = false;
+  x = 0;
+  y = 0;
+  baseY = 0;
+  t = 0;
+
+  get hitX(): number {
+    return this.x;
+  }
+
+  spawn(random: Random): void {
+    const e = tuning.eggs;
+    this.alive = true;
+    this.x = random() * WORLD;
+    this.baseY = e.minY + random() * e.rangeY;
+    this.t = random() * 10;
+    this.y = this.baseY;
+  }
+
+  update(dt: number): void {
+    const e = tuning.eggs;
+    this.t += dt;
+    this.x = wrapX(this.x + e.drift * dt);
+    this.y = this.baseY + Math.sin(this.t * 0.8) * e.bob;
+  }
+
+  get lightOn(): boolean {
+    return morseOn(this.t);
+  }
+}
+
+export class Dart implements Target {
+  alive = false;
+  x = 0;
+  y = 0;
+  vx = 0;
+  vy = 0;
+  /** How hard it is accelerating forwards, from 0, for its jet. */
+  push = 0;
+
+  get hitX(): number {
+    return this.x;
+  }
+}
+
+/**
+ * The swarm: darts that hatch from a shot egg and fly as a boids flock.
+ * Each dart keeps its distance from close neighbours, steers towards the
+ * flock's middle and matches its speed, and is pulled towards the ship.
+ */
+export class Swarm {
+  readonly darts: Dart[] = Array.from({ length: tuning.darts.max }, () => new Dart());
+
+  /** Hatches darts in a ring round a point, from the free ones in the pool. */
+  hatch(x: number, y: number, random: Random): void {
+    const d = tuning.darts;
+    let n = tuning.eggs.hatch;
+    for (const dart of this.darts) {
+      if (n <= 0) break;
+      if (dart.alive) continue;
+      const a = random() * Math.PI * 2;
+      Object.assign(dart, { alive: true, x: wrapX(x + Math.cos(a) * 20), y: y + Math.sin(a) * 20, vx: Math.cos(a) * d.hatchSpeed, vy: Math.sin(a) * d.hatchSpeed });
+      n--;
+    }
+  }
+
+  /** Moves the flock on. With no ship to chase, it pulls towards its own middle only. */
+  update(dt: number, chase: { x: number; y: number } | null): void {
+    const t = tuning.darts;
+    const alive = this.darts.filter((d) => d.alive);
+    for (const d of alive) {
+      let ax = 0;
+      let ay = 0;
+      let cx = 0;
+      let cy = 0;
+      let vx = 0;
+      let vy = 0;
+      let n = 0;
+      for (const o of alive) {
+        if (o === d) continue;
+        const dx = rel(o.x, d.x);
+        const dy = o.y - d.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < t.sight) {
+          n++;
+          cx += dx;
+          cy += dy;
+          vx += o.vx;
+          vy += o.vy;
+          if (dist < t.personalSpace) {
+            ax -= (dx / (dist * dist + 1)) * t.separation;
+            ay -= (dy / (dist * dist + 1)) * t.separation;
+          }
+        }
+      }
+      if (n) {
+        ax += (cx / n) * t.cohesion + (vx / n - d.vx) * t.alignment;
+        ay += (cy / n) * t.cohesion + (vy / n - d.vy) * t.alignment;
+      }
+      if (chase) {
+        ax += rel(chase.x, d.x) * t.chase;
+        ay += (chase.y - d.y) * t.chase;
+      }
+      const am = Math.hypot(ax, ay);
+      if (am > t.turn) {
+        ax *= t.turn / am;
+        ay *= t.turn / am;
+      }
+      d.vx += ax * dt;
+      d.vy += ay * dt;
+      const speed = Math.hypot(d.vx, d.vy);
+      if (speed > t.speed) {
+        d.vx *= t.speed / speed;
+        d.vy *= t.speed / speed;
+      }
+      d.x = wrapX(d.x + d.vx * dt);
+      d.y = Math.max(GROUND_Y + t.minHeight, Math.min(VH / 2 - t.topGap, d.y + d.vy * dt));
+      d.push = Math.max(0, (ax * d.vx + ay * d.vy) / (speed || 1)) / t.turn;
+    }
+  }
+
+  clear(): void {
+    for (const d of this.darts) d.alive = false;
+  }
+}
+
+/** A man standing on the ground, waving. */
+export class Man {
+  readonly x: number;
+  phase: number;
+
+  constructor(x: number, phase: number) {
+    this.x = x;
+    this.phase = phase;
+  }
+
+  update(dt: number): void {
+    this.phase += dt;
+  }
+
+  /** The men, spread evenly round the world with a little jitter. */
+  static spread(random: Random): Man[] {
+    const m = tuning.men;
+    return Array.from({ length: m.count }, (_, i) => new Man(wrapX((i + 0.5) * (WORLD / m.count) + (random() - 0.5) * m.jitter), random() * 6));
+  }
+}

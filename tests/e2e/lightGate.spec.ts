@@ -1,22 +1,29 @@
 import { expect, type Page, test } from '@playwright/test';
 
 interface Snapshot {
-  topBar: string;
+  mode: 'splash' | 'home' | 'play';
+  menu: number;
+  menuItems: string[];
+  theme: string;
+  themeName: string;
+  themeNote: number;
   flightModel: string;
   keyLayout: string;
-  paused: boolean;
+  level: number;
+  score: number;
   shipX: number;
   shipY: number;
-  shipFacing: number;
-  shipScreenPosition: number;
   cameraX: number;
   worldWidth: number;
-  windscreen: { x: number; y: number; w: number; h: number };
-  radar: { x: number; y: number; w: number; h: number };
-  viewAspect: number;
+  landersAlive: number;
+  frames: number;
+  stageScale: number;
 }
 
 type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot } };
+
+/** The title menu's items, in design pixels: the first sits at y 378, then every 40. */
+const MENU_ITEM = (i: number): { x: number; y: number } => ({ x: 640, y: 390 + i * 40 });
 
 async function open(page: Page, query = ''): Promise<string[]> {
   const errors: string[] = [];
@@ -30,6 +37,17 @@ function snapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => (window as TestWindow).spaceProtector!.snapshot());
 }
 
+async function waitForMode(page: Page, mode: Snapshot['mode']): Promise<void> {
+  await expect.poll(async () => (await snapshot(page)).mode, { timeout: 8000 }).toBe(mode);
+}
+
+/** Turns a point on the 1280 by 720 design stage into a point on the page. */
+async function pagePoint(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const box = await page.locator('#stage').boundingBox();
+  if (!box) throw new Error('The stage is not on the page');
+  return { x: box.x + (x / 1280) * box.width, y: box.y + (y / 720) * box.height };
+}
+
 /** Holds a key for a while, as a player would. */
 async function hold(page: Page, key: string, ms: number): Promise<void> {
   await page.keyboard.down(key);
@@ -37,86 +55,125 @@ async function hold(page: Page, key: string, ms: number): Promise<void> {
   await page.keyboard.up(key);
 }
 
-test('the game starts without errors and draws to its canvas', async ({ page }) => {
+test('the game starts without errors and keeps drawing frames', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('#game')).toBeVisible();
+  await expect(page.locator('#stage canvas')).toHaveCount(7);
+  const first = (await snapshot(page)).frames;
+  await page.waitForTimeout(500);
+  expect((await snapshot(page)).frames).toBeGreaterThan(first);
   expect(errors).toEqual([]);
 });
 
-test('the top bar switches live, and the radar stays in proportion with the windscreen', async ({ page }) => {
+test('the splash screen gives way to the title screen and its menu', async ({ page }) => {
   const errors = await open(page);
-  const before = await snapshot(page);
-  expect(before.topBar).toBe('overlay');
-  await expect(page.locator('.strip-title')).toHaveCount(0);
-
-  await page.keyboard.press('KeyB');
-  await expect.poll(async () => (await snapshot(page)).topBar).toBe('panel');
-  const after = await snapshot(page);
-  await expect(page.locator('.strip-title')).toBeVisible();
-  expect(after.windscreen.y).toBeGreaterThan(before.windscreen.y);
-
-  for (const s of [before, after]) {
-    expect(s.radar.w / s.radar.h).toBeCloseTo(5 * s.viewAspect, 3);
-  }
+  expect((await snapshot(page)).mode).toBe('splash');
+  await waitForMode(page, 'home');
+  const home = await snapshot(page);
+  expect(home.menuItems).toEqual(['START', 'FLIGHT - PLANETOID', 'KEYS - PLANETOID']);
+  expect(home.theme).toBe('valley');
   expect(errors).toEqual([]);
 });
 
-test('a short flight with the Planetoid keys: thrust, reverse and the camera sweep', async ({ page }) => {
+test('a short game: start, fly, fire, smart bomb, then home', async ({ page }) => {
   const errors = await open(page);
+  await page.keyboard.press('KeyX');
+  await waitForMode(page, 'home');
+  await page.keyboard.press('Enter');
+  await waitForMode(page, 'play');
   const start = await snapshot(page);
-  expect(start.shipScreenPosition).toBeLessThan(0.4);
+  expect(start.theme).toBe('valley');
+  expect(start.level).toBe(1);
+  expect(start.landersAlive).toBeGreaterThan(0);
 
-  await hold(page, 'Shift', 700);
-  const moved = await snapshot(page);
-  const travelled = (moved.shipX - start.shipX + moved.worldWidth) % moved.worldWidth;
-  expect(travelled).toBeGreaterThan(3);
-
+  // Wait out the fly-in, then thrust, climb, fire and turn round.
+  await page.waitForTimeout(1400);
+  await hold(page, 'ShiftLeft', 600);
+  await hold(page, 'KeyA', 300);
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+  }
   await page.keyboard.press('Space');
+  await page.keyboard.press('Tab');
   await page.waitForTimeout(1800);
-  const reversed = await snapshot(page);
-  expect(reversed.shipFacing).toBe(-1);
-  // The view has swept across: the ship now sits towards the right, facing left.
-  expect(reversed.shipScreenPosition).toBeGreaterThan(0.6);
+  const flown = await snapshot(page);
+  expect(flown.shipX).not.toBeCloseTo(start.shipX, 0);
 
-  await hold(page, 'KeyA', 400);
-  expect((await snapshot(page)).shipY).toBeGreaterThan(reversed.shipY);
+  // T steps the theme in play.
+  await page.keyboard.press('KeyT');
+  await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
+
+  await page.keyboard.press('Escape');
+  await waitForMode(page, 'home');
   expect(errors).toEqual([]);
 });
 
-test('the arrow keys and the Classic flight model, switched live', async ({ page }) => {
+test('the flight model and keys can be switched from the menu', async ({ page }) => {
   const errors = await open(page);
-  await page.keyboard.press('KeyK');
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyX');
+  await waitForMode(page, 'home');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
   await expect.poll(async () => (await snapshot(page)).keyLayout).toBe('arrows');
   expect((await snapshot(page)).flightModel).toBe('classic');
-
-  // With no keys held, the Classic ship comes to rest.
-  await page.waitForTimeout(1200);
-  const resting = await snapshot(page);
-  await page.waitForTimeout(300);
-  expect((await snapshot(page)).shipX).toBeCloseTo(resting.shipX, 3);
-
-  // Pressing the opposite arrow turns the ship round and flies that way.
-  await hold(page, 'ArrowLeft', 600);
-  const after = await snapshot(page);
-  expect(after.shipFacing).toBe(-1);
-  const travelled = (resting.shipX - after.shipX + after.worldWidth) % after.worldWidth;
-  expect(travelled).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 
-test('the ship flies right round the world and across the join without errors', async ({ page }) => {
-  const errors = await open(page);
-  let wrapped = false;
-  let previous = (await snapshot(page)).shipX;
-  await page.keyboard.down('Shift');
-  for (let i = 0; i < 40 && !wrapped; i++) {
-    await page.waitForTimeout(200);
-    const now = (await snapshot(page)).shipX;
-    if (now < previous) wrapped = true;
-    previous = now;
-  }
-  await page.keyboard.up('Shift');
-  expect(wrapped).toBe(true);
-  expect(errors).toEqual([]);
+test.describe('on a phone, held sideways', () => {
+  test.use({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
+
+  test('tapping the title menu acts on it, and tapping elsewhere steps the theme', async ({ page }) => {
+    const errors = await open(page);
+    // The stage scales down to fit the phone's screen, and all of it is on the screen.
+    expect((await snapshot(page)).stageScale).toBeCloseTo(412 / 720, 2);
+    const box = await page.locator('#stage').boundingBox();
+    if (!box) throw new Error('The stage is not on the page');
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(-0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(915.5);
+    expect(box.y + box.height).toBeLessThanOrEqual(412.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(915);
+
+    // A tap skips the splash screen.
+    const blank = await pagePoint(page, 640, 120);
+    await page.touchscreen.tap(blank.x, blank.y);
+    await waitForMode(page, 'home');
+
+    // Tapping away from the menu steps to the next theme, and shows its name.
+    await page.touchscreen.tap(blank.x, blank.y);
+    await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
+    const stepped = await snapshot(page);
+    expect(stepped.themeName).toBe('Alien Ocean');
+    expect(stepped.themeNote).toBeGreaterThan(0);
+    // A tap on the black side bar, off the stage, steps the theme too.
+    await page.touchscreen.tap(box.x / 2, 200);
+    await expect.poll(async () => (await snapshot(page)).theme).toBe('glass');
+
+    // Tapping a menu item selects it and acts on it, like Enter.
+    const flight = await pagePoint(page, MENU_ITEM(1).x, MENU_ITEM(1).y);
+    await page.touchscreen.tap(flight.x, flight.y);
+    await expect.poll(async () => (await snapshot(page)).flightModel).toBe('classic');
+    const after = await snapshot(page);
+    expect(after.menu).toBe(1);
+    expect(after.mode).toBe('home');
+    expect(after.theme).toBe('glass');
+
+    const keys = await pagePoint(page, MENU_ITEM(2).x, MENU_ITEM(2).y);
+    await page.touchscreen.tap(keys.x, keys.y);
+    await expect.poll(async () => (await snapshot(page)).keyLayout).toBe('arrows');
+
+    // START begins a game, in Green Valley.
+    const startItem = await pagePoint(page, MENU_ITEM(0).x, MENU_ITEM(0).y);
+    await page.touchscreen.tap(startItem.x, startItem.y);
+    await waitForMode(page, 'play');
+    expect((await snapshot(page)).theme).toBe('valley');
+
+    // In play, a tap anywhere steps the theme.
+    await page.touchscreen.tap(blank.x, blank.y);
+    await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
+    expect((await snapshot(page)).mode).toBe('play');
+    expect(errors).toEqual([]);
+  });
 });

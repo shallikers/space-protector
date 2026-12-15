@@ -1,0 +1,71 @@
+/* The page is the game screen: a 16:9 stage scaled to fit, black around it. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+* {
+  box-sizing: border-box;
+}
+/* The screen frame: fixed to the visible screen, and it clips, so the page never grows. */
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+  transform-origin: 0 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage canvas {
+  position: absolute;
+  display: block;
+}
+#hud,
+#ovl {
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+}
+#ovl,
+#con {
+  pointer-events: none;
+}
+#bg,
+#far,
+#bgn,
+#gl {
+  left: 24px;
+  top: 20px;
+  width: 1232px;
+  height: 568px;
+  clip-path: polygon(36px 0, calc(100% - 36px) 0, 100% 36px, 100% calc(100% - 36px), calc(100% - 36px) 100%, 36px 100%, 0 calc(100% - 36px), 0 36px);
+}
+#con {
+  left: 0;
+  width: 1280px;
+  height: 120px;
+}
+#fail {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #f2ecff;
+  font: 18px 'Chakra Petch', sans-serif;
+  text-align: center;
+  padding: 40px;
+}

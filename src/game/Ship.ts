@@ -1,115 +1,150 @@
 /**
  * The player's ship: its rules, with no drawing.
  *
- * It follows one of the two flight models in docs/requirements.md section 5.2:
- * - Planetoid: the ship always drifts forward slowly, and thrust builds speed up to quite fast.
- * - Classic: no drift. The ship moves only under thrust.
+ * It follows one of the two flight models, as in the version 5 demo:
+ * - Planetoid: the ship never drops below a cruise speed, and thrust builds speed up to quite fast.
+ * - Classic: no cruise. The ship moves only under thrust, and slows to a stop.
  *
- * ShipView reads this state and draws it.
+ * Reversing is a quick turn with a bank, not a barrel roll. The camera sweeps
+ * across on the same curve, so both finish together.
  */
-import { clamp, ease, moveTowards } from '../core/motion';
-import { wrap } from '../core/wrap';
+import { Signal } from '../core/signal';
 import type { ActionFrame } from '../input/actions';
+import type { KeyLayoutName } from '../input/keyLayouts';
 import { tuning } from '../tuning';
 import type { FlightModelName } from './settings';
+import { GROUND_Y, VH, WORLD, wrapX } from './world';
 
 /** What the pilot asks the ship to do this frame, worked out from the actions. */
 export interface PilotCommand {
   /** +1 to climb, -1 to dive, 0 to hold height. */
   climb: number;
-  /** True while the thrust action is held. */
+  /** True while thrusting. */
   thrust: boolean;
-  /** True on the frame the reverse action is pressed. */
+  /** True on the frame the ship should turn round. */
   reverse: boolean;
-  /** The direction just pressed: -1 left, +1 right, 0 none. */
-  directionPressed: number;
-  /** The direction held: -1 left, +1 right, 0 none. */
-  directionHeld: number;
 }
 
-/** Turns this frame's actions into a pilot command. */
-export function pilotCommand(frame: ActionFrame): PilotCommand {
-  const axis = (minus: boolean, plus: boolean): number => (plus ? 1 : 0) - (minus ? 1 : 0);
-  return {
-    climb: axis(frame.held('down'), frame.held('up')),
-    thrust: frame.held('thrust'),
-    reverse: frame.pressed('reverse'),
-    directionPressed: axis(frame.pressed('left'), frame.pressed('right')),
-    directionHeld: axis(frame.held('left'), frame.held('right')),
-  };
+/** Turns this frame's actions into a pilot command, for the ship facing the given way. */
+export function pilotCommand(frame: ActionFrame, facing: 1 | -1, layout: KeyLayoutName): PilotCommand {
+  const climb = (frame.held('up') ? 1 : 0) - (frame.held('down') ? 1 : 0);
+  let reverse = frame.pressed('reverse');
+  let thrust = frame.held('thrust');
+  const left = frame.held('left');
+  const right = frame.held('right');
+  if (left || right) {
+    const direction = right ? 1 : -1;
+    // Pressing the way behind the ship turns it round.
+    if (direction !== facing && (frame.pressed('left') || frame.pressed('right'))) reverse = true;
+    // With the arrow keys, holding the way the ship faces is the thrust.
+    if (direction === facing && layout === 'arrows') thrust = true;
+  }
+  return { climb, thrust, reverse };
 }
 
-/** The heights the ship may fly between. */
-export interface FlightBounds {
-  minY: number;
-  maxY: number;
-}
+/** A smooth step from 0 to 1: slow at both ends. */
+const smoothStep = (u: number): number => u * u * (3 - 2 * u);
 
 export class Ship {
-  /** Position in the world. x wraps round the world; y is height above the ground line. */
-  x: number;
-  y: number;
-  /** Speed along the world, signed: positive is to the right. */
-  vx = 0;
+  x = 0;
+  y = 0;
   vy = 0;
-  /** The way the ship is facing, or turning to face: +1 right, -1 left. */
+  /** Speed along the way the ship faces. Never negative. */
+  speed: number = tuning.ship.cruise;
   facing: 1 | -1 = 1;
-  /** How far through the turn the ship is: 0 is facing right, 1 is facing left. */
-  turn = 0;
-  /** How far the ship is banked, in radians. */
+  /** The ship's turn about the vertical: 0 facing right, π facing left. */
+  yaw = 0;
+  /** How far through a turn the ship is, from 0 to 1. 1 means not turning. */
+  turnT = 1;
+  /** How far the ship is banked, in radians, including the extra bank mid-turn. */
   bank = 0;
-  /** How hard the jets are firing, from 0 to 1. */
-  thrustLevel = 0;
-  /** True while thrust is on this frame. */
   thrusting = false;
+  /** How long the fly-in at the start of a game has left. */
+  flyIn = 0;
+  /** How long the jet flame is, for the view. */
+  flame: number = tuning.ship.flameBase;
+  /** Emitted when the ship turns round, so the camera and the laser can follow. */
+  readonly reversed = new Signal<void>();
 
-  readonly #worldWidth: number;
-  /** The speed the ship settles to with no thrust: the cruise speed, or 0 in Classic flight. */
-  #idleSpeed: number = tuning.ship.cruiseSpeed;
+  #yawFrom = 0;
+  #climbBank = 0;
+  #flightModel: FlightModelName = 'planetoid';
 
-  constructor(x: number, y: number, worldWidth: number) {
-    this.x = x;
-    this.y = y;
-    this.#worldWidth = worldWidth;
+  /** Puts the ship at the start of a game. */
+  reset(flightModel: FlightModelName): void {
+    const s = tuning.ship;
+    this.#flightModel = flightModel;
+    this.x = WORLD * s.startX;
+    this.y = s.startY;
+    this.vy = 0;
+    this.speed = flightModel === 'planetoid' ? s.cruise : 0;
+    this.facing = 1;
+    this.yaw = 0;
+    this.turnT = 1;
+    this.bank = 0;
+    this.#climbBank = 0;
   }
 
-  /** Forward speed from 0 at cruise (or rest) to 1 at top speed. Used by the Planetoid camera. */
-  get speedFraction(): number {
-    const forward = this.vx * this.facing;
-    return clamp((forward - this.#idleSpeed) / (tuning.ship.topSpeed - this.#idleSpeed), 0, 1);
+  /** The top speed for a flight model. */
+  static maxSpeed(flightModel: FlightModelName): number {
+    return flightModel === 'planetoid' ? tuning.ship.maxSpeed : tuning.classic.maxSpeed;
   }
 
-  update(dt: number, command: PilotCommand, flightModel: FlightModelName, bounds: FlightBounds): void {
-    const t = tuning.ship;
-
-    // Reversing. Pressing reverse, or the direction behind the ship, turns it round.
-    // Reversing again mid-roll is allowed: the roll simply runs back from where it is.
-    // If both come in the same frame, the reverse wins, so the two do not cancel out.
-    if (command.reverse) this.facing = this.facing === 1 ? -1 : 1;
-    else if (command.directionPressed !== 0 && command.directionPressed !== this.facing) {
-      this.facing = command.directionPressed > 0 ? 1 : -1;
-    }
-    this.turn = moveTowards(this.turn, this.facing === 1 ? 0 : 1, dt / t.rollTime);
-
-    // Thrust: the thrust action, or holding the direction the ship faces.
-    this.thrusting = command.thrust || (command.directionHeld !== 0 && command.directionHeld === this.facing);
-    this.#idleSpeed = flightModel === 'planetoid' ? t.cruiseSpeed : 0;
-    const targetVx = this.facing * (this.thrusting ? t.topSpeed : this.#idleSpeed);
-    const rate = this.thrusting ? t.thrustAcceleration : t.drag;
-    this.vx = moveTowards(this.vx, targetVx, rate * dt);
-    this.x = wrap(this.x + this.vx * dt, this.#worldWidth);
-
-    // Climbing and diving, kept between the ground and the top of the view.
-    this.vy = moveTowards(this.vy, command.climb * t.climbSpeed, t.climbAcceleration * dt);
-    this.y += this.vy * dt;
-    if (this.y <= bounds.minY || this.y >= bounds.maxY) {
-      this.y = clamp(this.y, bounds.minY, bounds.maxY);
-      this.vy = 0;
-    }
-
-    // The bank eases in when climbing or diving, and back to level otherwise.
-    const bankTarget = (this.vy / t.climbSpeed) * (t.bankAngle * Math.PI) / 180;
-    this.bank = ease(this.bank, bankTarget, t.bankEase, dt);
-    this.thrustLevel = ease(this.thrustLevel, this.thrusting ? 1 : 0, t.jetEase, dt);
+  /** Turns the ship round. The speed drops, so the turn stays tight. */
+  reverse(): void {
+    const s = tuning.ship;
+    this.#yawFrom = this.yaw;
+    this.facing = this.facing === 1 ? -1 : 1;
+    this.turnT = 0;
+    this.speed = this.#flightModel === 'planetoid' ? Math.max(s.cruise, this.speed * s.reverseKeepPlanetoid) : this.speed * s.reverseKeepClassic;
+    this.reversed.emit();
   }
+
+  /** Moves the ship on by one step. With no command, it flies on without control, as during the fly-in. */
+  update(dt: number, command: PilotCommand | null, flightModel: FlightModelName): void {
+    const s = tuning.ship;
+    this.#flightModel = flightModel;
+    const planetoid = flightModel === 'planetoid';
+    if (command?.reverse) this.reverse();
+    const thrust = command?.thrust ?? false;
+    const climb = command?.climb ?? 0;
+
+    const max = Ship.maxSpeed(flightModel);
+    const acceleration = planetoid ? s.acceleration : tuning.classic.acceleration;
+    const drag = planetoid ? s.drag : tuning.classic.drag;
+    const floor = planetoid ? s.cruise : 0;
+    this.speed = thrust ? Math.min(max, this.speed + acceleration * dt) : Math.max(floor, this.speed - drag * dt);
+    this.vy += (climb * s.climb - this.vy) * Math.min(1, s.climbEase * dt);
+    this.x = wrapX(this.x + this.facing * this.speed * dt);
+    this.y = Math.max(GROUND_Y + s.minHeight, Math.min(VH / 2 - s.topGap, this.y + this.vy * dt));
+    this.thrusting = thrust;
+
+    // The quick turn: the yaw eases round to the new heading.
+    const target = this.facing > 0 ? 0 : Math.PI;
+    if (this.turnT < 1) {
+      this.turnT = Math.min(1, this.turnT + dt / s.turnTime);
+      this.yaw = this.#yawFrom + (target - this.#yawFrom) * smoothStep(this.turnT);
+    } else this.yaw = target;
+    this.#climbBank += ((this.vy / s.climb) * s.bank - this.#climbBank) * Math.min(1, s.bankEase * dt);
+    const turnBank = this.turnT < 1 ? Math.sin(this.turnT * Math.PI) * s.turnBank : 0;
+    this.bank = this.#climbBank + turnBank;
+    this.flame = s.flameBase + s.flameSpeed * (this.speed / max) + (thrust ? s.flameThrust : 0);
+  }
+
+  /** Starts the fly-in: the ship comes in fast, then the player takes over. */
+  startFlyIn(): void {
+    this.flyIn = tuning.ship.flyInTime;
+  }
+
+  /** Counts down the fly-in, holding the ship's speed high while it lasts. Returns true while it runs. */
+  updateFlyIn(realDt: number): boolean {
+    if (this.flyIn <= 0) return false;
+    const s = tuning.ship;
+    this.flyIn -= realDt;
+    this.speed = s.maxSpeed * s.flyInSpeed * Math.max(0, this.flyIn) + s.cruise;
+    return true;
+  }
+
+  /** The way the turn is eased, shared with the camera so the sweep matches. */
+  static turnEase = smoothStep;
 }

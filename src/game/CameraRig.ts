@@ -1,59 +1,66 @@
 /**
  * Where the camera looks: its rules, with no drawing.
  *
- * The two cameras from docs/requirements.md section 3.4:
- * - Planetoid: at cruising speed the ship sits 25% in from the back edge, facing
- *   the open screen. With speed it moves forward, up to the middle at top speed.
- *   On reverse, the whole view sweeps across, so the ship ends 25% in from the other side.
- * - Classic: the view scrolls only when the ship nears the edge of the screen.
+ * - Planetoid camera: the ship sits further back at cruise and comes forward
+ *   with speed. On a turn, the view sweeps across on the same curve as the
+ *   ship's turn, so both finish together.
+ * - Classic camera: the view scrolls only when the ship nears an edge.
  *
- * Both work on the same value, the ship's offset from the centre of the view,
- * so switching between them mid-flight does not jump.
+ * It works on the ship's offset from the centre of the view.
  */
-import { clamp, type Follower, smoothFollow } from '../core/motion';
-import { wrap, wrappedDelta } from '../core/wrap';
 import { tuning } from '../tuning';
 import type { FlightModelName } from './settings';
-import type { Ship } from './Ship';
+import { Ship } from './Ship';
+import { rel, VW, type World, wrapX } from './world';
 
 export class CameraRig {
-  /** The world position at the centre of the view. */
-  x: number;
-  /** The ship's distance from the centre of the view, in world units. */
-  readonly #offset: Follower;
-  readonly #screenWidth: number;
-  readonly #worldWidth: number;
+  /** The ship's offset from the centre of the view, and where it was when the last turn began. */
+  offset = 0;
+  #from = 0;
+  readonly #ship: Ship;
+  readonly #world: World;
 
-  constructor(ship: Ship, screenWidth: number, worldWidth: number) {
-    this.#screenWidth = screenWidth;
-    this.#worldWidth = worldWidth;
-    this.#offset = { value: CameraRig.planetoidOffset(ship, screenWidth), velocity: 0 };
-    this.x = wrap(ship.x - this.#offset.value, worldWidth);
+  constructor(ship: Ship, world: World) {
+    this.#ship = ship;
+    this.#world = world;
+    ship.reversed.connect(() => {
+      this.#from = this.offset;
+    });
   }
 
-  /** The ship's offset from the centre that the Planetoid camera aims for. */
-  static planetoidOffset(ship: Ship, screenWidth: number): number {
+  /** The offset the Planetoid camera aims for at the ship's speed. */
+  wanted(): number {
+    const s = tuning.ship;
     const c = tuning.camera;
-    const inFromBack = c.planetoidBackOffset + (c.planetoidTopSpeedOffset - c.planetoidBackOffset) * ship.speedFraction;
-    return ship.facing * (inFromBack - 0.5) * screenWidth;
+    const fraction = Math.min(1, Math.max(0, (this.#ship.speed - s.cruise) / (s.maxSpeed - s.cruise)));
+    const back = c.backAtCruise + (c.backAtMax - c.backAtCruise) * fraction;
+    return -this.#ship.facing * (VW / 2 - VW * back);
+  }
+
+  /** Jumps straight to the right place, as at the start of a game. */
+  snap(): void {
+    this.offset = this.wanted();
+    this.#world.camX = wrapX(this.#ship.x - this.offset);
   }
 
   /** Where the ship is on screen, from 0 at the left edge to 1 at the right. */
-  shipScreenPosition(ship: Ship): number {
-    return 0.5 + wrappedDelta(this.x, ship.x, this.#worldWidth) / this.#screenWidth;
+  shipScreenPosition(): number {
+    return 0.5 + rel(this.#ship.x, this.#world.camX) / VW;
   }
 
-  update(dt: number, ship: Ship, flightModel: FlightModelName): void {
-    const c = tuning.camera;
+  update(dt: number, flightModel: FlightModelName): void {
+    const ship = this.#ship;
+    const world = this.#world;
     if (flightModel === 'planetoid') {
-      const target = CameraRig.planetoidOffset(ship, this.#screenWidth);
-      // The spring's smooth time is about a third of the time it takes to settle.
-      smoothFollow(this.#offset, target, c.planetoidSweepTime / 3, dt);
+      if (ship.turnT < 1) this.offset = this.#from + (this.wanted() - this.#from) * Ship.turnEase(ship.turnT);
+      else this.offset += (this.wanted() - this.offset) * Math.min(1, tuning.camera.sweep * dt);
+      world.camX = wrapX(ship.x - this.offset);
     } else {
-      const limit = (0.5 - c.classicEdgeMargin) * this.#screenWidth;
-      this.#offset.value = clamp(wrappedDelta(this.x, ship.x, this.#worldWidth), -limit, limit);
-      this.#offset.velocity = 0;
+      const sx = rel(ship.x, world.camX);
+      const edge = VW / 2 - tuning.classic.edge;
+      if (sx > edge) world.camX = wrapX(world.camX + (sx - edge));
+      else if (sx < -edge) world.camX = wrapX(world.camX + (sx + edge));
+      this.offset = rel(ship.x, world.camX);
     }
-    this.x = wrap(ship.x - this.#offset.value, this.#worldWidth);
   }
 }
