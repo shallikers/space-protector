@@ -5,8 +5,8 @@ import type { District } from './district';
 function starship(t: number): void {
   bg.save();
   bg.scale(1.25, 1.25);
-  bg.translate(20, -36);
-  bg.rotate(-0.68);
+  bg.translate(20, -96);
+  bg.rotate(-0.3);
   // an egg-shaped hull, as long as before but much fatter: blunt at the engine end, narrowing to the nose in the sea
   const rx = 300, ry = 110, egg = 0.28, N = 28, L = hex('#8A96A8'), D = hex('#161A22');
   const top = (x: number): number => ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) * (1 + (egg * x) / rx);
@@ -67,15 +67,15 @@ function starship(t: number): void {
   bg.closePath();
   bg.fill();
   bg.restore();
-  glowDisc(-60, 0, 90, 'rgba(255,140,60,A)', 0.4);
+  glowDisc(-150, 0, 120, 'rgba(255,140,60,A)', 0.4);
   for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + t * 0.4, r = 80 + Math.sin(t * 2 + i) * 8;
+    const a = (i / 10) * Math.PI * 2 + t * 0.4, r = 150 + Math.sin(t * 2 + i) * 10;
     bg.fillStyle = 'rgba(220,255,250,.6)';
     bg.beginPath();
-    bg.ellipse(-50 + Math.cos(a) * r, 2 + Math.sin(a) * 6, 14, 4, 0, 0, Math.PI * 2);
+    bg.ellipse(-150 + Math.cos(a) * r, 2 + Math.sin(a) * 6, 14, 4, 0, 0, Math.PI * 2);
     bg.fill();
   }
-  plume(-50, -6, t * 1.4, '#D8E4E8', 9, 1.6, 0.9);
+  plume(-370, -6, t * 1.4, '#D8E4E8', 9, 1.6, 0.9);
   plume(-20, -40, t, '#2A2C34', 7, 1.4, 1.1, 0.3);
   const wg = bg.createLinearGradient(0, 2, 0, 60);
   wg.addColorStop(0, 'rgba(6,40,52,.88)');
