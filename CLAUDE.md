@@ -133,6 +133,8 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
 - The game must feel like a ShalliGames game: the same family style as Space Shards, keeping the yellow and purple.
 - The main version is 16:9 with a small frame. Side bars come only in the phone version.
 - Never use a trademarked name, or copy assets from the original games.
+- Approved by Steve, not to be raised again: "READY PLAYER ONE" is a classic arcade phrase, not a trademark, and it stays.
+- Theme names such as Mega-City and Neo-Tokyo are internal labels. The player never sees them, so the trademark rule does not apply to them.
 - Claude suggests colour palettes and Steve chooses between them.
 
 ### Technical
