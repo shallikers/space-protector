@@ -7,6 +7,7 @@
  * nothing is created while the game runs. A wreck can be set off again and again.
  */
 import * as THREE from 'three';
+import { tuning } from '../tuning';
 import { glowMat } from './materials';
 import type { ShipModel } from './models';
 
@@ -31,7 +32,7 @@ export class Wreck {
   readonly #speed: number;
 
   /** Copies the solid parts of a ship model. `speed` is how fast the parts fly, in model units a second. */
-  constructor(model: ShipModel, life = 1.8, speed = 2.6) {
+  constructor(model: ShipModel, life: number, speed: number) {
     this.#life = life;
     this.#speed = speed;
     const fire = glowMat(0xff8a2a);
@@ -66,8 +67,15 @@ export class Wreck {
       if (out.lengthSq() < 0.01) out.set(random() - 0.5, random() - 0.5, random() - 0.5);
       out.normalize().multiplyScalar(this.#speed * (0.6 + random() * 0.8));
       p.v.set(out.x + (random() - 0.5) * 1.5, out.y + 0.6 + random() * 1.4, out.z + (random() - 0.5) * 1.5);
-      p.spin.set((random() - 0.5) * 14, (random() - 0.5) * 14, (random() - 0.5) * 14);
+      const spin = tuning.danger.wreckSpin;
+      p.spin.set((random() - 0.5) * spin, (random() - 0.5) * spin, (random() - 0.5) * spin);
     }
+  }
+
+  /** Clears the wreck away at once, as when the player goes back to the title screen. */
+  stop(): void {
+    this.t = 2;
+    this.root.visible = false;
   }
 
   get active(): boolean {
@@ -82,7 +90,7 @@ export class Wreck {
     this.t += dt / this.#life;
     const shrink = Math.max(0, Math.min(1, (1 - this.t) / 0.35));
     for (const p of this.#parts) {
-      p.v.y -= 1.6 * dt;
+      p.v.y -= tuning.danger.wreckGravity * dt;
       p.v.multiplyScalar(Math.exp(-0.8 * dt));
       p.pivot.position.addScaledVector(p.v, dt);
       p.pivot.rotation.x += p.spin.x * dt;

@@ -142,6 +142,8 @@ export class Play {
   #down = 0;
   #slow = 0;
   #over = false;
+  /** Everything that can touch the ship: each pool, its kind and how far it reaches. */
+  readonly #dangers: ReadonlyArray<readonly [ReadonlyArray<Target>, TargetKind, number]>;
 
   constructor(world: World, blasts: Blasts, random: Random = Math.random) {
     this.#world = world;
@@ -152,6 +154,12 @@ export class Play {
     this.landers = Array.from({ length: tuning.landers.count }, () => new Lander(random));
     this.eggs = Array.from({ length: tuning.eggs.count }, () => new Egg());
     this.men = Man.spread(random);
+    const d = tuning.danger;
+    this.#dangers = [
+      [this.landers, 'lander', d.reachLander],
+      [this.eggs, 'egg', d.reachEgg],
+      [this.swarm.darts, 'dart', d.reachDart],
+    ];
   }
 
   /** Every target, with its kind, for the laser and the smart bomb. */
@@ -176,9 +184,6 @@ export class Play {
     this.swarm.clear();
     this.laser.clear();
     this.#world.timeScale = 1;
-    // The console shows a full set again on the title screen.
-    this.score.ships = tuning.game.ships;
-    this.score.bombs = tuning.smartBombs;
     this.landers.slice(0, tuning.landers.homeCount).forEach((l) => l.spawn(this.#random));
   }
 
@@ -232,12 +237,7 @@ export class Play {
   /** The invader touching the ship, if any. The ship's hit box is an oval, widened by each invader's reach. */
   touching(): { target: Target; kind: TargetKind } | null {
     const ship = this.ship, d = tuning.danger;
-    const kinds: ReadonlyArray<readonly [ReadonlyArray<Target>, TargetKind, number]> = [
-      [this.landers, 'lander', d.reachLander],
-      [this.eggs, 'egg', d.reachEgg],
-      [this.swarm.darts, 'dart', d.reachDart],
-    ];
-    for (const [targets, kind, reach] of kinds) {
+    for (const [targets, kind, reach] of this.#dangers) {
       for (const target of targets) {
         if (!target.alive) continue;
         const dx = rel(target.hitX, ship.x) / (d.shipHalfLength + reach);

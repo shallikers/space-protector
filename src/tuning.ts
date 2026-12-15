@@ -186,8 +186,26 @@ export const tuning = {
     nextShipDelay: 2.6,
     /** The shield after the fly-in, so the player is never killed on arrival. Its glow fades over this time. */
     shieldTime: 2,
-    /** How long the radar flashes when the ship is lost. */
+    /** How long the radar flashes when the ship is lost, and how fast it strobes. */
     radarFlash: 1,
+    radarStrobe: 40,
+    /** The ship's parts flying apart: how long they last, how fast they fly and spin, and how hard they fall. */
+    wreckLife: 1.6,
+    wreckSpeed: 16,
+    wreckSpin: 14,
+    wreckGravity: 1.6,
+    /** The same for the small ship on the console. */
+    consoleWreckLife: 1.4,
+    consoleWreckSpeed: 5,
+    /** How long a won ship or smart bomb takes to fly into place on the console. */
+    consoleFlyTime: 0.9,
+    /** How strongly the shield glows: its fill and its edges. */
+    shieldFill: 0.22,
+    shieldEdge: 0.55,
+    /** GAME OVER: the pause before the first letter, the gap between letters, and each letter's flight. */
+    overStart: 0.4,
+    overStagger: 0.12,
+    overFlight: 1.1,
   },
 
   bomb: {
@@ -231,7 +249,7 @@ export const tuning = {
     maxBombs: 6,
     /** GAME OVER shows for this long. A key ends it early, once the letters have built. */
     gameOverTime: 6,
-    gameOverSkip: 2.2,
+    gameOverSkip: 2.6,
     /** The high score to beat before anyone has played. */
     startingHigh: 50000,
     /** The backdrop theme moves along the line-up every this many levels. */

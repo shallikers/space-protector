@@ -236,7 +236,7 @@ export class HudView {
       // A red flash that strobes as it fades.
       this.#lostFlash = Math.max(0, this.#lostFlash - realDt);
       const k = this.#lostFlash / tuning.danger.radarFlash;
-      c.fillStyle = `rgba(255,60,60,${(0.15 + 0.35 * (Math.sin(this.#lostFlash * 40) > 0 ? 1 : 0.3)) * k})`;
+      c.fillStyle = `rgba(255,60,60,${(0.15 + 0.35 * (Math.sin(this.#lostFlash * tuning.danger.radarStrobe) > 0 ? 1 : 0.3)) * k})`;
       c.fillRect(RAD_X, RAD_Y, RAD_W, RAD_H);
     }
     c.restore();

@@ -5,6 +5,7 @@ import { Settings } from '../../src/game/settings';
 import { Shell } from '../../src/game/Shell';
 import { World } from '../../src/game/world';
 import { tuning } from '../../src/tuning';
+import { slot } from '../../src/view/ConsoleView';
 import { frame, memoryStore, seeded } from './helpers';
 
 function setUp(): { world: World; play: Play; shell: Shell; store: ReturnType<typeof memoryStore> } {
@@ -135,6 +136,71 @@ describe('danger', () => {
     expect(shell.mode).toBe('over');
     run(shell, tuning.game.gameOverTime);
     expect(shell.mode).toBe('home');
+  });
+});
+
+describe('danger, the awkward moments', () => {
+  it('Escape during a loss, then a new game, starts clean', () => {
+    const { world, play, shell } = setUp();
+    ram(play);
+    run(shell, 0.1);
+    shell.update(1 / 30, frame({ pressed: ['home'] }));
+    expect(shell.mode).toBe('home');
+    expect(world.timeScale).toBe(1);
+    shell.startGame();
+    expect(play.ship.alive).toBe(true);
+    expect(play.score.ships).toBe(tuning.game.ships);
+    run(shell, 0.5);
+    expect(world.timeScale).toBe(1);
+  });
+
+  it('a ship lost while a smart bomb flies keeps the bomb in slow motion, then hands back', () => {
+    const { world, play, shell } = setUp();
+    play.bomb.throw(play.ship, world, play.score);
+    play.loseShip();
+    run(shell, 0.1);
+    expect(world.timeScale).toBe(tuning.bomb.slowMotion);
+    // Step the field too, so the bomb flies and goes off.
+    for (let t = 0; t < tuning.bomb.throwTime + tuning.danger.slowTime + 0.2; t += 1 / 30) {
+      shell.update(1 / 30, frame());
+      play.updateField(1 / 30, true);
+    }
+    expect(play.bomb.active).toBe(false);
+    expect(world.timeScale).toBe(1);
+  });
+
+  it('ramming the last invader clears the level once the next ship is in', () => {
+    const { play, shell } = setUp();
+    ram(play);
+    run(shell, 0.1);
+    expect(play.cleared).toBe(true);
+    run(shell, tuning.game.levelPause);
+    expect(play.score.level).toBe(1);
+    run(shell, tuning.danger.nextShipDelay + tuning.game.levelPause + 0.2);
+    expect(play.score.level).toBe(2);
+  });
+
+  it('a key ends GAME OVER once the letters have built', () => {
+    const { play, shell } = setUp();
+    play.score.ships = 1;
+    ram(play);
+    run(shell, tuning.danger.nextShipDelay + 0.2);
+    expect(shell.mode).toBe('over');
+    run(shell, tuning.game.gameOverSkip + 0.05);
+    shell.update(1 / 30, frame({ pressed: ['fire'] }));
+    expect(shell.mode).toBe('home');
+  });
+});
+
+describe('the console rows', () => {
+  it('sit in one row for three or fewer, and two rows of three above that', () => {
+    const one = [0, 1, 2].map((i) => slot(i, 3, 100, 50));
+    expect(new Set(one.map((p) => p.y)).size).toBe(1);
+    expect(one.map((p) => p.x)).toEqual([50, 100, 150]);
+    const two = [0, 1, 2, 3, 4].map((i) => slot(i, 5, 100, 50));
+    expect(new Set(two.map((p) => p.y)).size).toBe(2);
+    expect(two[3]?.x).toBe(75);
+    expect(two[4]?.x).toBe(125);
   });
 });
 

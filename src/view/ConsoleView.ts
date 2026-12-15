@@ -18,8 +18,7 @@ const SHIP_SCALE = 9;
 const SHIP_SCALE_SMALL = 7.5;
 const BOMB_SCALE = 21;
 const BOMB_SCALE_SMALL = 14;
-/** How long a won ship or bomb takes to fly into place. */
-const FLY_TIME = 0.9;
+
 
 /** The middle of each plate, in the console scene's units (y counts down from the console's top). */
 const SHIP_PLATE_X = 24 + PLATE_W / 2;
@@ -49,6 +48,8 @@ export class ConsoleView {
   readonly #wreck: Wreck;
   #shipsShown: number = tuning.game.ships;
   #bombsShown: number = tuning.smartBombs;
+  /** In play and at GAME OVER the rows show the player's ships and bombs. Elsewhere, a full starting set. */
+  #showScore = false;
 
   constructor(private readonly play: Play, private readonly mainShip: ShipModel) {
     addLights(this.scene);
@@ -68,7 +69,7 @@ export class ConsoleView {
     });
     const first = this.#ships[0];
     if (!first) throw new Error('The console has no ships');
-    this.#wreck = new Wreck(first.model, 1.4, 5);
+    this.#wreck = new Wreck(first.model, tuning.danger.consoleWreckLife, tuning.danger.consoleWreckSpeed);
     this.scene.add(this.#wreck.root);
     this.#snap();
     play.bomb.used.connect((index) => {
@@ -87,6 +88,18 @@ export class ConsoleView {
     });
   }
 
+  /** What the rows show now. */
+  #counts(): { ships: number; bombs: number } {
+    return this.#showScore ? this.play.score : { ships: tuning.game.ships, bombs: tuning.smartBombs };
+  }
+
+  /** Switches between the player's ships and bombs and the starting set, snapping into place. */
+  showScore(show: boolean): void {
+    if (show === this.#showScore) return;
+    this.#showScore = show;
+    this.reset();
+  }
+
   /** A new game: the starting ships and every stick of dynamite back, unlit, with nothing flying in. */
   reset(): void {
     for (const b of this.#bombs) {
@@ -94,14 +107,15 @@ export class ConsoleView {
       b.fly = 1;
     }
     for (const s of this.#ships) s.fly = 1;
-    this.#shipsShown = this.play.score.ships;
-    this.#bombsShown = this.play.score.bombs;
+    const counts = this.#counts();
+    this.#shipsShown = counts.ships;
+    this.#bombsShown = counts.bombs;
     this.#snap();
   }
 
   /** Puts every ship and bomb straight into its place. */
   #snap(): void {
-    const { ships, bombs } = this.play.score;
+    const { ships, bombs } = this.#counts();
     this.#ships.forEach((s, i) => {
       const at = slot(i, ships, SHIP_PLATE_X, 56);
       s.model.root.position.set(at.x, at.y, 0);
@@ -115,7 +129,7 @@ export class ConsoleView {
   }
 
   update(realDt: number, t: number): void {
-    const score = this.play.score, main = this.mainShip;
+    const score = this.#counts(), main = this.mainShip;
     // A ship or bomb won flies in. Ships come from the left edge, bombs from the right.
     for (; this.#shipsShown < score.ships; this.#shipsShown++) {
       const s = this.#ships[this.#shipsShown];
@@ -137,7 +151,7 @@ export class ConsoleView {
       root.visible = i < nShips;
       if (!root.visible) return;
       const at = slot(i, nShips, SHIP_PLATE_X, 56);
-      s.fly = Math.min(1, s.fly + realDt / FLY_TIME);
+      s.fly = Math.min(1, s.fly + realDt / tuning.danger.consoleFlyTime);
       const e = 1 - Math.pow(1 - s.fly, 3);
       // Glide to its place, so the row closes up or splits into two smoothly.
       const x = -40 + (at.x + 40) * e;
@@ -154,7 +168,7 @@ export class ConsoleView {
     this.#bombs.forEach((b, i) => {
       const { root, spark, curve } = b.model;
       const at = slot(i, nBombs, BOMB_PLATE_X - 6, nBombs > 3 ? 48 : 54);
-      b.fly = Math.min(1, b.fly + realDt / FLY_TIME);
+      b.fly = Math.min(1, b.fly + realDt / tuning.danger.consoleFlyTime);
       const e = 1 - Math.pow(1 - b.fly, 3);
       const x = STAGE_W + 40 + (at.x - STAGE_W - 40) * e;
       root.position.x += (x - root.position.x) * (b.fly < 1 ? 1 : Math.min(1, realDt * 8));

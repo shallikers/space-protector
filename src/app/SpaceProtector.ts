@@ -126,6 +126,7 @@ export class SpaceProtector {
       const playing = this.shell.mode === 'play';
       if (playing && !this.#wasPlaying) consoleView.reset();
       this.#wasPlaying = playing;
+      consoleView.showScore(playing || this.shell.mode === 'over');
       const dt = realDt * this.world.timeScale;
       playView.update(realDt, now);
       explosions.update(dt);

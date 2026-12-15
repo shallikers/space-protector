@@ -112,7 +112,7 @@ export class PlayView {
     });
 
     // The wreck: the ship's own parts, flying apart when it is lost.
-    this.#wreck = new Wreck(this.ship, 1.6, 16);
+    this.#wreck = new Wreck(this.ship, tuning.danger.wreckLife, tuning.danger.wreckSpeed);
     this.#wreck.root.scale.setScalar(tuning.ship.scale);
     scene.add(this.#wreck.root);
     play.shipLost.connect(({ x, y }) => {
@@ -170,6 +170,7 @@ export class PlayView {
     const ship = play.ship, sm = this.ship;
     sm.root.visible = playing && ship.alive;
     this.#updateShield(ship.shield, now);
+    if (shell.mode === 'home' || shell.mode === 'splash') this.#wreck.stop();
     this.#wreck.update(realDt * world.timeScale);
     if (this.#wreck.active) this.#wreck.root.position.set(rel(this.#wreckAt.x, camX), this.#wreckAt.y, 50);
     this.#updateGameOver();
@@ -259,8 +260,8 @@ export class PlayView {
     this.#shield.visible = fade > 0;
     if (fade <= 0) return;
     const flicker = fade < 0.4 && Math.sin(now * 0.045) < 0 ? 0.35 : 1;
-    this.#shieldFill.opacity = 0.22 * fade * flicker;
-    this.#shieldEdge.opacity = 0.55 * fade * flicker;
+    this.#shieldFill.opacity = tuning.danger.shieldFill * fade * flicker;
+    this.#shieldEdge.opacity = tuning.danger.shieldEdge * fade * flicker;
     this.#shield.rotation.set(now * 0.0007, now * 0.0011, 0);
   }
 
@@ -270,7 +271,8 @@ export class PlayView {
     this.#over.forEach((l, i) => {
       l.mesh.visible = show;
       if (!show) return;
-      const u = Math.max(0, Math.min(1, (shell.t - 0.4 - i * 0.12) / 1.1));
+      const d = tuning.danger;
+      const u = Math.max(0, Math.min(1, (shell.t - d.overStart - i * d.overStagger) / d.overFlight));
       // An ease that overshoots a little, then settles.
       const e = u === 0 ? 0 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
       const bob = Math.sin(shell.t * 1.4 + i * 0.6) * 6 * u;
