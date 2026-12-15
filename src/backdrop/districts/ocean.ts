@@ -2,11 +2,14 @@
 import { archBand, bg, box, css, cyl, dk, glowDisc, hex, mix, pick, plume, poly, reflect, rock } from '../pen';
 import type { District } from './district';
 
+/** How the starship lies: its tilt, how high its centre sits, and the line where the sea cuts it. */
+const SHIP = { tilt: -0.3, lift: -110, sea: -70 };
+
 function starship(t: number): void {
   bg.save();
   bg.scale(1.25, 1.25);
-  bg.translate(20, -96);
-  bg.rotate(-0.3);
+  bg.translate(20, SHIP.lift);
+  bg.rotate(SHIP.tilt);
   // an egg-shaped hull, as long as before but much fatter: blunt at the engine end, narrowing to the nose in the sea
   const rx = 300, ry = 110, egg = 0.28, N = 28, L = hex('#8A96A8'), D = hex('#161A22');
   const top = (x: number): number => ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) * (1 + (egg * x) / rx);
@@ -15,7 +18,7 @@ function starship(t: number): void {
     return [Math.cos(a) * rx, Math.sin(a) * ry * (1 + egg * Math.cos(a)), a] as const;
   });
   // the ship has rolled on its long axis: a mark at angle `th` round the hull (0 is the top) is seen at th + ROLL
-  const ROLL = 1.07;
+  const ROLL = 0.55;
   const at = (x: number, th: number): number => -top(x) * Math.cos(th + ROLL);
   /** A band painted on the hull between two angles, from x0 to x1, following its curve. */
   const band = (x0: number, x1: number, th0: number, th1: number, col: string | CanvasGradient): void => {
@@ -206,25 +209,45 @@ function starship(t: number): void {
   bg.closePath();
   bg.fill();
   bg.restore();
-  glowDisc(-150, 0, 120, 'rgba(255,140,60,A)', 0.4);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + t * 0.4, r = 150 + Math.sin(t * 2 + i) * 10;
+  // the near sea, drawn again over the bottom of the hull so the ship sits in the water, fading out at the sides
+  const W = SHIP.sea, far = hex('#124654'), deep = hex('#020E16'), light = hex('#1E6E7A'), rows = 5;
+  const ry0 = (r: number): number => W + (64 - W) * Math.pow(r / rows, 1.3);
+  for (let r = 0; r < rows; r++) {
+    const y0 = ry0(r), y1 = ry0(r + 1), step = 60 + r * 22, amp = 5 + r * 3, base = mix(far, deep, 0.45 + r * 0.12);
+    const wv = (x: number, ph: number): number => Math.sin(x * 0.021 + t * 0.95 + r * 1.7 + ph) * amp + Math.sin(x * 0.053 - t * 1.4 + r) * amp * 0.5;
+    for (let x = -560; x < 560; x += step) {
+      const a = [x, y0 + wv(x, 0)], b = [x + step, y0 + wv(x + step, 0)];
+      const c = [x + step * 1.5, y1 + wv(x + step * 1.5, 2)], d = [x + step * 0.5, y1 + wv(x + step * 0.5, 2)];
+      const s1 = ((b[1] ?? 0) - (a[1] ?? 0)) / step, s2 = ((c[1] ?? 0) - (d[1] ?? 0)) / step;
+      bg.globalAlpha = Math.max(0, Math.min(1, (520 - Math.abs(x + step / 2)) / 160));
+      poly([a, b, d], css(mix(base, light, Math.max(0, Math.min(1, 0.35 - s1 * 3.2)))));
+      poly([b, c, d], css(mix(base, light, Math.max(0, Math.min(1, 0.2 - s2 * 3.2)))));
+      if (Math.sin(x * 0.37 + r * 2.1 + t * 0.8) > 0.4) {
+        bg.strokeStyle = `rgba(110,255,235,${0.25 + r * 0.05})`;
+        bg.lineWidth = 2;
+        bg.beginPath();
+        bg.moveTo(a[0] ?? 0, a[1] ?? 0);
+        bg.lineTo(b[0] ?? 0, b[1] ?? 0);
+        bg.stroke();
+      }
+    }
+  }
+  bg.globalAlpha = 1;
+  // the glow of the wreck on the water, the foam where the hull meets it, and the steam and smoke
+  glowDisc(-120, W, 150, 'rgba(255,140,60,A)', 0.35);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + t * 0.4, r = 230 + Math.sin(t * 2 + i) * 12;
     bg.fillStyle = 'rgba(220,255,250,.6)';
     bg.beginPath();
-    bg.ellipse(-150 + Math.cos(a) * r, 2 + Math.sin(a) * 6, 14, 4, 0, 0, Math.PI * 2);
+    bg.ellipse(-60 + Math.cos(a) * r, W + 2 + Math.sin(a) * 8, 16, 4, 0, 0, Math.PI * 2);
     bg.fill();
   }
-  plume(-450, -6, t * 1.4, '#D8E4E8', 9, 1.6, 0.9);
+  plume(-380, W - 6, t * 1.4, '#D8E4E8', 9, 1.6, 0.9);
   {
     // the smoke rises from the hole: its place in the district, through the ship's scale, lift and tilt
-    const hy = at(hx, hth), c = Math.cos(-0.3), sn = Math.sin(-0.3);
-    plume(1.25 * (20 + hx * c - hy * sn), 1.25 * (-96 + hx * sn + hy * c), t, '#2A2C34', 8, 1.4, 1.1, 0.4);
+    const hy = at(hx, hth), c = Math.cos(SHIP.tilt), sn = Math.sin(SHIP.tilt);
+    plume(1.25 * (20 + hx * c - hy * sn), 1.25 * (SHIP.lift + hx * sn + hy * c), t, '#2A2C34', 8, 1.4, 1.1, 0.4);
   }
-  const wg = bg.createLinearGradient(0, 2, 0, 60);
-  wg.addColorStop(0, 'rgba(6,40,52,.88)');
-  wg.addColorStop(1, 'rgba(2,14,22,.96)');
-  bg.fillStyle = wg;
-  bg.fillRect(-460, 3, 920, 60);
 }
 
 /** A small boat bobbing at x, with a light on its mast. */
