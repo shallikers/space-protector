@@ -13,6 +13,7 @@ import { rel, VH, VW, type World } from '../game/world';
 import { morseOn } from '../game/invaders';
 import { tuning } from '../tuning';
 import { glowMat } from './materials';
+import { DEPTH } from './depth';
 import { Wreck } from './Wreck';
 import {
   type DartModel,
@@ -108,7 +109,7 @@ export class PlayView {
     });
     this.#bomb = add(makeDynamite(), 26);
     this.#flash = new THREE.Mesh(new THREE.PlaneGeometry(VW, VH), new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0, depthWrite: false }));
-    this.#flash.position.z = 400;
+    this.#flash.position.z = DEPTH.flash;
     this.#flash.renderOrder = 30;
     scene.add(this.#flash);
     play.bomb.detonated.connect(() => {
@@ -176,9 +177,9 @@ export class PlayView {
     this.#updateShield(ship.shield, now);
     if (shell.mode === 'home' || shell.mode === 'splash') this.#wreck.stop();
     this.#wreck.update(realDt * world.timeScale);
-    if (this.#wreck.active) this.#wreck.root.position.set(rel(this.#wreckAt.x, camX), this.#wreckAt.y, 50);
+    if (this.#wreck.active) this.#wreck.root.position.set(rel(this.#wreckAt.x, camX), this.#wreckAt.y, DEPTH.ship);
     this.#updateGameOver();
-    place(sm.root, ship.x, ship.y, 50);
+    place(sm.root, ship.x, ship.y, DEPTH.ship);
     sm.root.rotation.set(0, ship.yaw, 0);
     sm.inner.rotation.set(ship.bank, 0, 0);
     sm.flame.scale.set(ship.flame * (1 + Math.sin(now * 0.03) * 0.08), 1, 1);
@@ -188,7 +189,7 @@ export class PlayView {
       if (!m) return;
       m.root.visible = l.alive;
       if (!l.alive) return;
-      place(m.root, l.xd, l.y, 20);
+      place(m.root, l.xd, l.y, DEPTH.lander(i));
       m.root.rotation.y = l.t * 1.2;
       for (const c of m.claws) c.rotation.z = -0.15 - l.clawOpen * 0.4;
     });
@@ -197,7 +198,7 @@ export class PlayView {
       if (!m) return;
       m.root.visible = e.alive;
       if (!e.alive) return;
-      place(m.root, e.x, e.y, 15);
+      place(m.root, e.x, e.y, DEPTH.egg(i));
       m.root.rotation.y = e.t * 0.4;
       m.seams.material.opacity = 0.25 + (Math.sin(e.t * 2.2) + 1) * 0.2;
       m.light.visible = morseOn(e.t);
@@ -207,7 +208,7 @@ export class PlayView {
       if (!m) return;
       m.root.visible = d.alive;
       if (!d.alive) return;
-      place(m.root, d.x, d.y, 30);
+      place(m.root, d.x, d.y, DEPTH.dart(i));
       m.root.rotation.z = Math.atan2(d.vy, d.vx);
       m.jet.scale.set(0.4 + d.push * 1.8 + Math.random() * 0.2, 1, 1);
     });
@@ -215,14 +216,14 @@ export class PlayView {
       const m = this.#men[i];
       if (!m) return;
       m.root.visible = true;
-      place(m.root, man.x, man.y - 10, 30);
+      place(m.root, man.x, man.y - 10, DEPTH.man(i));
       this.#poseMan(man, m, i, realDt);
     });
     shell.title.forEach((letter, i) => {
       const m = this.#title[i];
       if (!m) return;
       m.visible = shell.titleShown;
-      place(m, letter.x, 95 + Math.sin(shell.t * 1.2 + letter.x * 0.002) * 10, -100);
+      place(m, letter.x, 95 + Math.sin(shell.t * 1.2 + letter.x * 0.002) * 10, DEPTH.title);
       m.rotation.y = Math.sin(shell.t * 0.8 + letter.x * 0.003) * 0.25;
     });
 
@@ -235,7 +236,7 @@ export class PlayView {
       const k = Math.max(0, b.life / laser.life), sx = rel(b.x, camX);
       // the full beam for a moment, then it clears from the nose forwards
       const u = Math.max(0, (1 - k - 0.14) / 0.86), back = b.len * Math.min(1, u * u * (3 - 2 * u) * 1.04), vis = Math.max(1, b.len - back);
-      m.group.position.set(sx + (b.dir * (back + b.len)) / 2, b.y, 60);
+      m.group.position.set(sx + (b.dir * (back + b.len)) / 2, b.y, DEPTH.beam);
       m.core.scale.set(vis, 4, 1);
       m.halo.scale.set(vis, 2 + 5 * k, 1);
       m.core.material.opacity = k > 1 - (laser.flash / laser.life) * 2 ? 1 : 0;
@@ -246,7 +247,7 @@ export class PlayView {
     bm.root.visible = bomb.active;
     if (bomb.active) {
       const e = Math.min(1, bomb.t), ease = 1 - Math.pow(1 - e, 3);
-      bm.root.position.set(bomb.sx * (1 - ease), bomb.sy * (1 - ease) + Math.sin(e * Math.PI) * 80, 150);
+      bm.root.position.set(bomb.sx * (1 - ease), bomb.sy * (1 - ease) + Math.sin(e * Math.PI) * 80, DEPTH.dynamite);
       bm.root.scale.setScalar(26 + ease * 70);
       bm.root.rotation.set(e * 7, e * 4, e * 9);
       bm.spark.position.copy(bm.curve.getPoint(1 - e * 0.9));
@@ -342,7 +343,7 @@ export class PlayView {
       // An ease that overshoots a little, then settles.
       const e = u === 0 ? 0 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
       const bob = Math.sin(shell.t * 1.4 + i * 0.6) * 6 * u;
-      l.mesh.position.set(l.from.x + (l.x - l.from.x) * e, l.from.y + (OVER_Y - l.from.y) * e + bob, l.from.z + (120 - l.from.z) * e);
+      l.mesh.position.set(l.from.x + (l.x - l.from.x) * e, l.from.y + (OVER_Y - l.from.y) * e + bob, l.from.z + (DEPTH.gameOver - l.from.z) * e);
       const k = 1 - Math.min(1, e);
       l.mesh.rotation.set(l.spin.x * k, l.spin.y * k + Math.sin(shell.t * 0.9 + i) * 0.15 * u, l.spin.z * k);
       l.mesh.visible = u > 0;

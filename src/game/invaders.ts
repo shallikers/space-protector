@@ -17,16 +17,36 @@ export interface Target {
   y: number;
 }
 
+/** A Catmull-Rom spline: a smooth curve through p1 and p2, shaped by p0 before and p3 after, for u from 0 to 1. */
+export function catmullRom(p0: number, p1: number, p2: number, p3: number, u: number): number {
+  const u2 = u * u, u3 = u2 * u;
+  return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (3 * p1 - p0 - 3 * p2 + p3) * u3);
+}
+
+/**
+ * A lander. It drifts along the world in big, smooth curves: it picks random
+ * heights along its path and flies a spline through them, so its next move is
+ * hard to guess. A steering push from the flock keeps it clear of its neighbours.
+ */
 export class Lander implements Target {
   alive = false;
   x = 0;
   y = 0;
-  /** The weaving position it is drawn and hit at. */
+  /** Where it is drawn and hit: its path plus the steering push. */
   xd = 0;
-  baseY = 0;
   t = 0;
   vx = 0;
   readonly seed: number;
+  /** The heights the path passes through: the one before, the one just left, the one ahead and the one after. */
+  readonly knots: [number, number, number, number] = [0, 0, 0, 0];
+  /** The length along the world from one height to the next, and how far along it the lander is. */
+  leg = 1;
+  along = 0;
+  /** The steering push away from neighbours, and how fast it is changing. */
+  ox = 0;
+  oy = 0;
+  pvx = 0;
+  pvy = 0;
 
   constructor(random: Random) {
     this.seed = random() * 10;
@@ -40,15 +60,45 @@ export class Lander implements Target {
     const l = tuning.landers;
     this.alive = true;
     this.x = random() * WORLD;
-    this.baseY = l.minY + random() * l.rangeY;
     this.t = random() * 10;
     this.vx = (random() < 0.5 ? -1 : 1) * l.drift * (0.6 + random() * 0.8);
+    for (let i = 0; i < 4; i++) this.knots[i] = Lander.height(random);
+    this.leg = Lander.legLength(random);
+    this.along = random() * this.leg;
+    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0 });
     this.#place();
   }
 
-  update(dt: number): void {
+  /** A random height for the path. */
+  static height(random: Random): number {
+    const l = tuning.landers;
+    return l.flightLow + random() * (l.flightHigh - l.flightLow);
+  }
+
+  /** A random length for one leg of the path. */
+  static legLength(random: Random): number {
+    return tuning.landers.legMin + random() * tuning.landers.legExtra;
+  }
+
+  /** Moves on along the path. `pushX` and `pushY` are the flock's steering push this step. */
+  update(dt: number, random: Random, pushX = 0, pushY = 0): void {
+    const l = tuning.landers;
     this.t += dt;
     this.x = wrapX(this.x + this.vx * dt);
+    this.along += Math.abs(this.vx) * dt;
+    while (this.along >= this.leg) {
+      // Past the height ahead: shift along and pick a new one at the end.
+      this.along -= this.leg;
+      this.knots.shift();
+      this.knots.push(Lander.height(random));
+      this.leg = Lander.legLength(random);
+    }
+    // The push is a spring: steering moves the lander off its path, and the spring brings it back.
+    const damp = Math.exp(-l.steerDamping * dt);
+    this.pvx = (this.pvx + (pushX - this.ox * l.steerSpring) * dt) * damp;
+    this.pvy = (this.pvy + (pushY - this.oy * l.steerSpring) * dt) * damp;
+    this.ox += this.pvx * dt;
+    this.oy += this.pvy * dt;
     this.#place();
   }
 
@@ -57,10 +107,41 @@ export class Lander implements Target {
     return (Math.sin(this.t * 1.4) + 1) / 2;
   }
 
+  /** The height of the path at this point, before any push. */
+  get pathY(): number {
+    const [p0, p1, p2, p3] = this.knots;
+    return catmullRom(p0, p1, p2, p3, this.along / this.leg);
+  }
+
   #place(): void {
     const l = tuning.landers;
-    this.y = this.baseY + Math.sin(this.t * 1.3 + this.seed) * l.bob;
-    this.xd = this.x + Math.sin(this.t * 0.6 + this.seed) * l.weave;
+    this.y = Math.max(GROUND_Y + l.minHeight, Math.min(VH / 2 - l.topGap, this.pathY + this.oy));
+    this.xd = wrapX(this.x + this.ox);
+  }
+}
+
+/**
+ * The flock's steering: each lander is pushed away from any other lander or
+ * egg that comes within sight, harder the closer it is.
+ */
+export function steerLanders(landers: readonly Lander[], others: ReadonlyArray<{ alive: boolean; hitX: number; y: number }>, dt: number, random: Random): void {
+  const l = tuning.landers;
+  for (const a of landers) {
+    if (!a.alive) continue;
+    let px = 0, py = 0;
+    const away = (o: { alive: boolean; hitX: number; y: number }): void => {
+      if (o === a || !o.alive) return;
+      const dx = rel(a.xd, o.hitX), dy = a.y - o.y, d = Math.hypot(dx, dy);
+      if (d >= l.sight) return;
+      const k = (l.steer * (l.sight - d)) / l.sight / Math.max(d, 1);
+      // Two exactly on top of each other: push one up.
+      if (d < 1) py += l.steer;
+      px += dx * k;
+      py += dy * k;
+    };
+    for (const o of landers) away(o);
+    for (const o of others) away(o);
+    a.update(dt, random, px, py);
   }
 }
 

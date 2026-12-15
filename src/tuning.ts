@@ -115,11 +115,19 @@ export const tuning = {
     drift: 60,
     /** How many hover over the home screen. */
     homeCount: 6,
-    /** The heights they hover at, and how far they bob and weave. */
-    minY: -20,
-    rangeY: 180,
-    bob: 40,
-    weave: 90,
+    /** Their path: random heights between these, one every leg of at least legMin plus up to legExtra along the world. */
+    flightLow: -150,
+    flightHigh: 210,
+    legMin: 220,
+    legExtra: 340,
+    /** The lowest they fly above the ground line, and the gap kept below the top of the view. */
+    minHeight: 60,
+    topGap: 40,
+    /** Flocking: how far a lander sees its neighbours, how hard it steers away, and the spring and damping that bring it back to its path. */
+    sight: 110,
+    steer: 2600,
+    steerSpring: 4,
+    steerDamping: 3,
     scale: 19,
   },
 

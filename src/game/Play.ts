@@ -23,7 +23,7 @@ import type { KeyLayoutName } from '../input/keyLayouts';
 import { tuning } from '../tuning';
 import type { Blasts } from './Blasts';
 import { CameraRig } from './CameraRig';
-import { Egg, Lander, type Random, Swarm, type Target } from './invaders';
+import { Egg, Lander, type Random, steerLanders, Swarm, type Target } from './invaders';
 import { Man } from './men';
 import { Laser } from './Laser';
 import type { FlightModelName } from './settings';
@@ -301,7 +301,7 @@ export class Play {
   updateField(realDt: number, playing: boolean): void {
     const dt = realDt * this.#world.timeScale;
     this.bomb.update(realDt, this.#world, this.#blasts, this.targets(), this.kill);
-    for (const l of this.landers) if (l.alive) l.update(dt);
+    steerLanders(this.landers, this.eggs, dt, this.#random);
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     const ship = playing ? this.ship : null;

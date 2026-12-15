@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { BlastRequest, BlastSize } from '../game/Blasts';
 import { tuning } from '../tuning';
 import type { Flash } from '../backdrop/BackdropView';
+import { DEPTH } from './depth';
 import { glowMat, mat } from './materials';
 
 type Rgba = readonly [number, number, number, number];
@@ -162,8 +163,8 @@ export class ExplosionsView {
   /** `toX` turns a world position into a position on screen, for this system's plane. */
   constructor(scene: THREE.Scene, private readonly toX: (x: number) => number, dpr: number, gain = 1) {
     const e = tuning.explosions;
-    this.#fire = new ParticlePool(scene, e.firePool, true, 120, dpr, gain);
-    this.#smoke = new ParticlePool(scene, e.smokePool, false, 110, dpr, gain);
+    this.#fire = new ParticlePool(scene, e.firePool, true, DEPTH.explosionFire, dpr, gain);
+    this.#smoke = new ParticlePool(scene, e.smokePool, false, DEPTH.explosionSmoke, dpr, gain);
     const shardGeo = new THREE.TetrahedronGeometry(1, 0);
     this.#shards = Array.from({ length: e.shardPool }, () => {
       const mesh = new THREE.Mesh(shardGeo, mat(0xffc21f, { emissive: 0x222222 }));
@@ -229,7 +230,7 @@ export class ExplosionsView {
       s.vy = s.vy * Math.exp(-1.5 * dt) - 220 * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      s.mesh.position.set(toX(s.x), s.y, 90);
+      s.mesh.position.set(toX(s.x), s.y, DEPTH.explosionShards);
       s.mesh.rotation.x += s.spin * dt;
       s.mesh.rotation.y += s.spin * 0.7 * dt;
       if (s.life <= 0) s.mesh.visible = false;
@@ -239,7 +240,7 @@ export class ExplosionsView {
       r.t += dt / (r.r > 500 ? 0.8 : 0.55);
       const e = 1 - Math.pow(1 - Math.min(1, r.t), 3);
       r.mesh.scale.setScalar(10 + e * r.r);
-      r.mesh.position.set(toX(r.x), r.y, 100);
+      r.mesh.position.set(toX(r.x), r.y, DEPTH.explosionRings);
       r.mesh.material.opacity = Math.max(0, 1 - r.t) * 0.55;
       if (r.t >= 1) r.mesh.visible = false;
     }
