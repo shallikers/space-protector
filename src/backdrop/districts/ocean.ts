@@ -25,14 +25,18 @@ function starship(t: number): void {
     const xs = Array.from({ length: 25 }, (_, i) => x0 + ((x1 - x0) * i) / 24);
     poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
   };
-  // four thrusters set deep into the back of the hull, so only their rear ends show:
-  // two big ones in the middle, and two smaller ones outside them whose fire sits halfway along the big ones
+  // four thrusters set deep into the back of the hull, in a diamond that turns with the hull:
+  // the big ones on the ship's left and right, the small ones above and below, their fire halfway along the big ones.
+  // Each sits at an angle round the tail, so it is drawn far side first and the near ones overlap the far ones.
   const THR = [
-    { y: 76, r: 15, end: 306, big: false, lit: false },
-    { y: 31, r: 30, end: 348, big: true, lit: false },
-    { y: -31, r: 30, end: 348, big: true, lit: true },
-    { y: -76, r: 15, end: 306, big: false, lit: true },
-  ];
+    { th: Math.PI / 2, d: 56, r: 30, end: 348 },
+    { th: -Math.PI / 2, d: 56, r: 30, end: 348 },
+    { th: 0, d: 70, r: 15, end: 306 },
+    { th: Math.PI, d: 70, r: 15, end: 306 },
+  ]
+    // we see the tail a little from behind, so near thrusters reach a little further back and far ones a little less
+    .map(({ th, d, r, end }) => ({ y: -d * Math.cos(th + ROLL), z: Math.sin(th + ROLL), r, end: end + Math.sin(th + ROLL) * 26, lit: Math.sin(th + ROLL) > 0 }))
+    .sort((p, q) => p.z - q.z);
   const thr = ({ y: ny, r: tr, end, lit }: (typeof THR)[number]): void => {
     const g = bg.createLinearGradient(0, ny - tr, 0, ny + tr);
     g.addColorStop(0, lit ? '#8A96A8' : '#4A5466');
@@ -50,7 +54,7 @@ function starship(t: number): void {
     bg.fill();
     bg.fillStyle = '#10131A';
     bg.beginPath();
-    bg.ellipse(end, ny, tr * 0.26, tr * 1.15, 0, 0, Math.PI * 2);
+    bg.ellipse(end, ny, tr * 0.42, tr * 1.15, 0, 0, Math.PI * 2);
     bg.fill();
     bg.strokeStyle = 'rgba(16,20,28,.6)';
     bg.lineWidth = 2;
