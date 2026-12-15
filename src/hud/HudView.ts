@@ -193,7 +193,8 @@ export class HudView {
       drawIcon(c, icon, sx((d + 0.5) * VW), RAD_Y + RAD_H - 8);
       c.globalAlpha = 1;
     });
-    if (mode === 'home' || mode === 'splash') for (const t of this.shell.title) glyphAt(c, t.ch, sx(t.x), RAD_Y + (RAD_H - 26) / 2, 26);
+    // On the title screen the radar shows the game's name, fixed in place. It does not scroll with the world.
+    if (mode === 'home' || mode === 'splash') for (const t of this.shell.title) glyphAt(c, t.ch, RAD_X + (t.x / WORLD) * RAD_W, RAD_Y + (RAD_H - 26) / 2, 26);
     c.fillStyle = '#FFE08A';
     for (const m of play.men) c.fillRect(sx(m.x) - 1.5, RAD_Y + RAD_H - 5, 3, 3);
     c.fillStyle = '#7CFF6B';

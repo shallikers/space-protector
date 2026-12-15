@@ -220,8 +220,8 @@ export const tuning = {
     splashTime: 3.2,
     /** How fast the splash screen drifts across the world. */
     splashDrift: 40,
-    /** The attract mode camera sweep: a slow swing to and fro across the world. */
-    sweepRate: 0.07,
+    /** The attract mode camera sweep, in seconds from the S of SPACE to the last R of PROTECTOR. It eases like elastic into each turn. */
+    sweepTime: 15,
     /** The time between far blasts behind the title letters, at least, plus up to the extra. */
     homeBlastEvery: 1,
     homeBlastExtra: 0.8,

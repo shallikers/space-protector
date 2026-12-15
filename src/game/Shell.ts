@@ -184,10 +184,14 @@ export class Shell {
     const s = tuning.shell;
     const world = this.#world;
     const random = this.#random;
-    const phase = this.t * s.sweepRate;
-    this.#homeCamV = WORLD * 0.5 * s.sweepRate * Math.cos(phase);
-    world.camX = wrapX(WORLD * (0.5 + 0.5 * Math.sin(phase)));
-    const direction = Math.cos(phase) >= 0 ? 1 : -1;
+    // The camera swings like a weight on elastic between the first letter and the last,
+    // each in turn centred on screen. It starts on the S of SPACE, moving right.
+    const first = this.title[0]?.x ?? 0, last = this.title[this.title.length - 1]?.x ?? 0;
+    const mid = (first + last) / 2, half = (last - first) / 2, rate = Math.PI / s.sweepTime;
+    const phase = this.t * rate;
+    this.#homeCamV = half * rate * Math.sin(phase);
+    world.camX = wrapX(mid - half * Math.cos(phase));
+    const direction = Math.sin(phase) >= 0 ? 1 : -1;
     if (direction !== this.#lastSweep) {
       this.#lastSweep = direction;
       this.#attract = (this.#attract + 1) % LINEUP.length;

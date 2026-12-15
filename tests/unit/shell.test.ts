@@ -105,7 +105,7 @@ describe('the shell', () => {
     toHome(shell);
     const seen: string[] = [shell.theme];
     shell.themeChanged.connect((t) => seen.push(t));
-    const sweep = Math.PI / tuning.shell.sweepRate;
+    const sweep = tuning.shell.sweepTime;
     for (let t = 0; t < sweep * 3; t += 0.1) shell.update(0.1, frame());
     expect(seen.length).toBeGreaterThanOrEqual(3);
     expect(new Set(seen).size).toBe(seen.length);
