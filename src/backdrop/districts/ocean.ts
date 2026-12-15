@@ -4,27 +4,32 @@ import type { District } from './district';
 
 function starship(t: number): void {
   bg.save();
-  bg.scale(1.6, 1.6);
-  bg.translate(20, -40);
+  bg.scale(1.25, 1.25);
+  bg.translate(20, -36);
   bg.rotate(-0.68);
-  // an egg-shaped hull: blunt and wide at the engine end, tapering to the nose in the sea
-  const rx = 300, ry = 125, egg = 0.28, N = 28, L = hex('#8A96A8'), D = hex('#161A22');
+  // an egg-shaped hull, as long as before but much fatter: blunt at the engine end, narrowing to the nose in the sea
+  const rx = 300, ry = 110, egg = 0.28, N = 28, L = hex('#8A96A8'), D = hex('#161A22');
+  const top = (x: number): number => ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) * (1 + (egg * x) / rx);
   const P = Array.from({ length: N }, (_, i) => {
     const a = (i / N) * Math.PI * 2;
     return [Math.cos(a) * rx, Math.sin(a) * ry * (1 + egg * Math.cos(a)), a] as const;
   });
   const I = P.map(([x, y]) => [x * 0.6 + 10, y * 0.45 - ry * 0.2] as const);
-  // the thrusters keep their size: they sit out at the hull's side, where the egg is widest
-  const side = ry * (1 + egg * 0.6) * 0.8 - 70 * 0.7;
+  // the thrusters are set into the back of the hull: drawn first, so the hull covers their inner half
+  const set = top(255);
   for (const s of [-1, 1]) {
-    const o = s * side;
-    poly([[150, o + s * 70 * 0.7], [250, o + s * 70 * 1.9], [292, o + s * 70 * 1.9], [230, o + s * 70 * 0.6]], s < 0 ? '#5A6478' : '#2A303C');
-  }
-  for (const s of [-1, 1]) {
-    const o = s * side, ny = o + s * 70 * 1.35;
+    const ny = s * set;
+    poly([[200, ny], [262, ny + s * 52], [292, ny + s * 52], [250, ny]], s < 0 ? '#5A6478' : '#2A303C');
     poly([[170, ny - 22], [330, ny - 26], [340, ny], [330, ny + 26], [170, ny + 22]], s < 0 ? '#4E586A' : '#262C38');
-    poly([[190, o + s * 70 * 0.7], [200, ny - s * 18], [214, ny - s * 18], [206, o + s * 70 * 0.7]], '#3A4250');
-    const g = bg.createRadialGradient(346, ny, 0, 346, ny, 40);
+  }
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N, pi = pick(P, i), pj = pick(P, j);
+    const a = (pi[2] + pj[2] + (j === 0 ? Math.PI * 2 : 0)) / 2, k = Math.max(0, -Math.cos(a) * 0.45 - Math.sin(a) * 0.85);
+    poly([pi, pj, pick(I, j), pick(I, i)], css(mix(D, L, 0.12 + k * 0.8)));
+  }
+  poly(I, '#4A5466');
+  for (const s of [-1, 1]) {
+    const ny = s * set, g = bg.createRadialGradient(346, ny, 0, 346, ny, 40);
     g.addColorStop(0, 'rgba(255,245,210,.95)');
     g.addColorStop(0.35, 'rgba(255,150,50,.85)');
     g.addColorStop(1, 'rgba(255,90,20,0)');
@@ -33,13 +38,6 @@ function starship(t: number): void {
     bg.ellipse(346, ny, 40, 30, 0, 0, Math.PI * 2);
     bg.fill();
   }
-  for (let i = 0; i < N; i++) {
-    const j = (i + 1) % N, pi = pick(P, i), pj = pick(P, j);
-    const a = (pi[2] + pj[2] + (j === 0 ? Math.PI * 2 : 0)) / 2, k = Math.max(0, -Math.cos(a) * 0.45 - Math.sin(a) * 0.85);
-    poly([pi, pj, pick(I, j), pick(I, i)], css(mix(D, L, 0.12 + k * 0.8)));
-  }
-  poly(I, '#4A5466');
-  const top = (x: number): number => ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) * (1 + (egg * x) / rx);
   for (let i = -4; i <= 4; i++) {
     const x = i * 56;
     bg.strokeStyle = 'rgba(16,20,28,.55)';
@@ -83,7 +81,7 @@ function starship(t: number): void {
   wg.addColorStop(0, 'rgba(6,40,52,.88)');
   wg.addColorStop(1, 'rgba(2,14,22,.96)');
   bg.fillStyle = wg;
-  bg.fillRect(-560, 3, 1120, 60);
+  bg.fillRect(-460, 3, 920, 60);
 }
 
 /** A small boat bobbing at x, with a light on its mast. */
