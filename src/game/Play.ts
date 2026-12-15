@@ -167,7 +167,11 @@ export class Play {
     this.abductions.points.connect((n) => {
       this.score.score += n;
     });
-    this.abductions.escaped.connect((l) => blasts.boom('small', l.xd, l.y + 10, [0xb45cff, 0xffe08a]));
+    // A lander that escapes with its man eats him and becomes a mutant.
+    this.abductions.escaped.connect((l) => {
+      blasts.boom('small', l.xd, l.y + 10, [0xb45cff, 0xffe08a]);
+      l.mutate();
+    });
     this.#obstacles = [this.eggs, this.swarm.darts];
     const d = tuning.danger;
     this.#dangers = [
@@ -335,6 +339,8 @@ export class Play {
     const dt = realDt * this.#world.timeScale;
     this.bomb.update(realDt, this.#world, this.#blasts, this.targets(), this.kill);
     steerLanders(this.landers, this.#obstacles, dt, this.#random);
+    const prey = playing && this.ship.alive ? this.ship : null;
+    for (const l of this.landers) if (l.alive && l.mutant) l.hunt(dt, prey);
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     this.missiles.update(dt, this.landers, playing ? this.ship : null, this.#world, this.#random);
@@ -360,7 +366,10 @@ export class Play {
     }
     target.alive = false;
     const b = this.#blasts;
-    if (kind === 'lander') {
+    if (kind === 'lander' && (target as Lander).mutant) {
+      b.boom('small', target.hitX, target.y, [0xb45cff, 0xff3a6a, 0xfff1d6]);
+      this.score.score += tuning.mutants.score;
+    } else if (kind === 'lander') {
       b.boom('small', target.hitX, target.y, [0x7cff6b, 0x2e7a3a, 0xfff1d6]);
       this.score.score += tuning.landers.score;
       // The man it was carrying falls.

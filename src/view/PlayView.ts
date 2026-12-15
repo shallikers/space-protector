@@ -35,6 +35,8 @@ import {
   makeMissile,
   makeShip,
   CHUTE_HEIGHT,
+  LANDER_COLOURS,
+  MUTANT_COLOURS,
 } from './models';
 import type { Man } from '../game/men';
 
@@ -291,6 +293,17 @@ export class PlayView {
       m.root.visible = l.alive;
       if (!l.alive) return;
       place(m.root, l.xd, l.y, DEPTH.lander(i));
+      const colours = l.mutant ? MUTANT_COLOURS : LANDER_COLOURS;
+      m.bright.color.setHex(colours.bright);
+      m.dark.color.setHex(colours.dark);
+      if (l.mutant) {
+        // A mutant spins faster, its dome flashes red, and its legs swing about.
+        m.root.rotation.y = l.t * 4.5;
+        m.dome.emissive.setHex(Math.sin(l.t * 14) > 0 ? 0xff2a4a : 0x330010);
+        m.claws.forEach((c, k) => (c.rotation.z = -0.35 + Math.sin(l.t * 9 + k * 2.1) * 0.45));
+        return;
+      }
+      m.dome.emissive.setHex(0x333333);
       m.root.rotation.y = l.t * 1.2;
       // Abducting, the legs reach down and close round the man.
       const open = l.mode === 'flying' ? l.clawOpen : l.mode === 'descending' ? 1 : 0;

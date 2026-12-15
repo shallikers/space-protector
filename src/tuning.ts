@@ -208,6 +208,18 @@ export const tuning = {
     celebrateTime: 1.4,
   },
 
+  mutants: {
+    score: 150,
+    /** About twice a lander's speed along the world, and how fast it can climb or dive towards the ship. */
+    speed: 130,
+    climb: 90,
+    /** How far and how often it wanders up and down around the ship's height. */
+    wander: 40,
+    wanderRate: 1.7,
+    /** It turns to chase the ship only once it is this far past it, so it overshoots and comes back. */
+    turnGap: 60,
+  },
+
   abduction: {
     /** How many men can be taken at once: this many at first, one more each biome, up to the most. */
     startLimit: 2,

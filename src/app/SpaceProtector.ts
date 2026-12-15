@@ -54,6 +54,7 @@ export interface GameSnapshot {
   cameraX: number;
   worldWidth: number;
   landersAlive: number;
+  mutants: number;
   missilesInFlight: number;
   ships: number;
   bombs: number;
@@ -213,6 +214,24 @@ export class SpaceProtector {
     man.y = this.play.ship.y - tuning.men.middle;
   }
 
+  /**
+   * Test mode only: drops the shield and turns a lander into a mutant a little way ahead of the ship,
+   * so tests can see it hunt. Everything else that could reach the ship first is cleared.
+   */
+  testMutant(): void {
+    const play = this.play, ship = play.ship, lander = play.landers.find((l) => l.alive && l.mode === 'flying');
+    if (this.shell.mode !== 'play' || !ship.alive || !lander) return;
+    for (const l of play.landers) if (l !== lander) l.alive = false;
+    for (const e of play.eggs) e.alive = false;
+    play.swarm.clear();
+    play.missiles.clear();
+    ship.shield = 0;
+    ship.flyIn = 0;
+    // Level with the ship, with its wander timed to pass through the ship's height as they meet.
+    Object.assign(lander, { xd: wrapX(ship.x + ship.facing * 200), y: ship.y, t: (2 * Math.PI - 0.6) / tuning.mutants.wanderRate });
+    lander.mutate();
+  }
+
   /** Test mode only: one more ship and smart bomb, as when the biome changes. */
   testExtra(): void {
     this.play.score.gainBiome();
@@ -236,6 +255,7 @@ export class SpaceProtector {
       cameraX: this.world.camX,
       worldWidth: WORLD,
       landersAlive: p.landers.filter((l) => l.alive).length,
+      mutants: p.landers.filter((l) => l.alive && l.mutant).length,
       missilesInFlight: p.missiles.missiles.filter((m) => m.alive).length,
       ships: p.score.ships,
       bombs: p.score.bombs,

@@ -63,7 +63,8 @@ export class Abductions {
       if (!l.alive) continue;
       const man = l.prey;
       if (l.mode === 'flying') {
-        if (taking >= Abductions.limit(level)) continue;
+        // Mutants hunt the ship, not men.
+        if (l.mutant || taking >= Abductions.limit(level)) continue;
         let found: Man | null = null;
         for (const m of men) if (m.state === 'walking' && Math.abs(rel(l.xd, m.x)) < a.startReach && l.y > m.y + a.grabHeight) found = m;
         if (!found) continue;

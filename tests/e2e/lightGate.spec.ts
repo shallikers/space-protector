@@ -16,6 +16,7 @@ interface Snapshot {
   cameraX: number;
   worldWidth: number;
   landersAlive: number;
+  mutants: number;
   missilesInFlight: number;
   ships: number;
   bombs: number;
@@ -28,7 +29,7 @@ interface Snapshot {
   stageScale: number;
 }
 
-type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; missile?: () => void; abduct?: () => void; rescue?: () => void; extra?: () => void } };
+type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; missile?: () => void; abduct?: () => void; rescue?: () => void; mutant?: () => void; extra?: () => void } };
 
 /** The title menu's items, in design pixels: the first sits at y 378, then every 40. */
 const MENU_ITEM = (i: number): { x: number; y: number } => ({ x: 640, y: 390 + i * 40 });
@@ -174,6 +175,21 @@ test('a lander takes a man and carries him up; shot, it drops him, and the ship 
     }, { timeout: 15000 })
     .toBe(1);
   expect((await snapshot(page)).score).toBeGreaterThan(score);
+  expect(errors).toEqual([]);
+});
+
+test('a mutant hunts the ship down and rams it', async ({ page }) => {
+  const errors = await open(page, '?test');
+  await page.keyboard.press('KeyX');
+  await waitForMode(page, 'home');
+  await page.keyboard.press('Enter');
+  await waitForMode(page, 'play');
+  await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 8000 }).toBe(true);
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => (window as TestWindow).spaceProtector?.mutant?.());
+  expect((await snapshot(page)).mutants).toBe(1);
+  await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 8000 }).toBe(false);
+  expect((await snapshot(page)).mutants).toBe(0);
   expect(errors).toEqual([]);
 });
 

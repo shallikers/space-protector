@@ -56,6 +56,8 @@ export class Lander implements Target {
   mode: 'flying' | 'descending' | 'rising' = 'flying';
   /** The man it is abducting. */
   prey: Man | null = null;
+  /** True once it has escaped with a man and eaten him. A mutant hunts the ship instead. */
+  mutant = false;
 
   get hitX(): number {
     return this.xd;
@@ -70,8 +72,38 @@ export class Lander implements Target {
     for (let i = 0; i < 4; i++) this.knots[i] = Lander.height(random);
     this.leg = Lander.legLength(random);
     this.along = random() * this.leg;
-    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0, mode: 'flying', prey: null });
+    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0, mode: 'flying', prey: null, mutant: false });
     this.#place();
+  }
+
+  /** Turns it into a mutant, hunting from where it is. */
+  mutate(): void {
+    this.mutant = true;
+    this.mode = 'flying';
+    this.prey = null;
+    this.x = this.xd;
+  }
+
+  /**
+   * A mutant's move: about twice a lander's speed, always heading for the ship
+   * to ram it, wandering up and down a little as it goes. With no ship to chase,
+   * it carries on the way it was going.
+   */
+  hunt(dt: number, ship: { x: number; y: number; alive: boolean } | null): void {
+    const m = tuning.mutants, l = tuning.landers;
+    this.t += dt;
+    if (ship?.alive) {
+      const dx = rel(ship.x, this.xd);
+      if (Math.abs(dx) > m.turnGap) this.vx = Math.sign(dx) * m.speed;
+      const wander = Math.sin(this.t * m.wanderRate) * m.wander;
+      const dy = ship.y + wander - this.y;
+      this.y += Math.max(-m.climb * dt, Math.min(m.climb * dt, dy));
+    } else if (Math.abs(this.vx) < m.speed) {
+      this.vx = (this.vx < 0 ? -1 : 1) * m.speed;
+    }
+    this.x = wrapX(this.x + this.vx * dt);
+    this.xd = this.x;
+    this.y = Math.max(GROUND_Y + l.minHeight, Math.min(VH / 2 - l.topGap, this.y));
   }
 
   /** Back to flying its path from where it is now, after an abduction. */
@@ -152,8 +184,8 @@ interface Obstacle {
  */
 export function steerLanders(landers: readonly Lander[], others: ReadonlyArray<readonly Obstacle[]>, dt: number, random: Random): void {
   for (const a of landers) {
-    // An abducting lander moves in a straight line, so the flock does not steer it.
-    if (!a.alive || a.mode !== 'flying') continue;
+    // An abducting lander moves in a straight line, and a mutant hunts the ship, so the flock steers neither.
+    if (!a.alive || a.mode !== 'flying' || a.mutant) continue;
     push.x = 0;
     push.y = 0;
     for (const o of landers) pushAway(a, o);
