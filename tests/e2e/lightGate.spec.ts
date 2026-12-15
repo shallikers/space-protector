@@ -42,8 +42,8 @@ function snapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => (window as TestWindow).spaceProtector!.snapshot());
 }
 
-async function waitForMode(page: Page, mode: Snapshot['mode']): Promise<void> {
-  await expect.poll(async () => (await snapshot(page)).mode, { timeout: 8000 }).toBe(mode);
+async function waitForMode(page: Page, mode: Snapshot['mode'], timeout = 8000): Promise<void> {
+  await expect.poll(async () => (await snapshot(page)).mode, { timeout }).toBe(mode);
 }
 
 /** Turns a point on the 1280 by 720 design stage into a point on the page. */
@@ -146,7 +146,8 @@ test('a missile hits the ship and an invader rams it: the next ship flies in, an
     await ram();
   }
   await waitForMode(page, 'over');
-  await waitForMode(page, 'home');
+  // GAME OVER shows for a set time in game time, which runs slower than real time on a slow test machine.
+  await waitForMode(page, 'home', 20000);
   expect(errors).toEqual([]);
 });
 
