@@ -73,7 +73,7 @@ export function sweepProfile(u: number, ramp: number, pickup: number): { pos: nu
   const v = (x: number): number => top * (1 - (1 - x / r) ** p);
   if (u < r) return { pos: rise(u), speed: v(u) };
   if (u > 1 - r) return { pos: 1 - rise(1 - u), speed: v(1 - u) };
-  return { pos: top * (r / 2 + u - r), speed: top };
+  return { pos: top * ((r * p) / (p + 1) + u - r), speed: top };
 }
 
 export class Shell {

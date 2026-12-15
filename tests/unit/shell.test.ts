@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Blasts } from '../../src/game/Blasts';
 import { Play } from '../../src/game/Play';
 import { Settings } from '../../src/game/settings';
-import { Shell } from '../../src/game/Shell';
+import { Shell, sweepProfile } from '../../src/game/Shell';
 import { World } from '../../src/game/world';
 import { tuning } from '../../src/tuning';
 import { frame, memoryStore, seeded } from './helpers';
@@ -159,5 +159,18 @@ describe('the shell', () => {
     shell.update(1 / 60, frame({ pressed: ['home'] }));
     expect(shell.mode).toBe('home');
     expect(store.data.get('space-protector-high')).toBe('123456');
+  });
+});
+
+describe('the attract sweep motion', () => {
+  it('moves smoothly from end to end, with no jumps', () => {
+    let prev = sweepProfile(0, tuning.shell.sweepRamp, tuning.shell.sweepPickup);
+    expect(prev.pos).toBe(0);
+    for (let i = 1; i <= 1000; i++) {
+      const now = sweepProfile(i / 1000, tuning.shell.sweepRamp, tuning.shell.sweepPickup);
+      expect(Math.abs(now.pos - prev.pos)).toBeLessThan(0.003);
+      prev = now;
+    }
+    expect(prev.pos).toBeCloseTo(1, 6);
   });
 });
