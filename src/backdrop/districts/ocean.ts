@@ -22,10 +22,16 @@ function starship(t: number): void {
     const xs = Array.from({ length: 25 }, (_, i) => x0 + ((x1 - x0) * i) / 24);
     poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
   };
-  // the thrusters: round, wide, and set deep into the back of the hull, so only their rear ends show
-  const tr = 34, tz = 0.56 * ry;
-  const thr = (ny: number, lit: boolean): void => {
-    poly([[230, ny], [282, ny - Math.sign(ny) * 62], [306, ny - Math.sign(ny) * 62], [280, ny]], lit ? '#5A6478' : '#2A303C');
+  // four thrusters set deep into the back of the hull, so only their rear ends show:
+  // two big ones top and bottom, and two smaller ones between them that reach a little further back
+  const THR = [
+    { y: 62, r: 30, end: 344, big: true, lit: false },
+    { y: 17, r: 15, end: 360, big: false, lit: false },
+    { y: -17, r: 15, end: 360, big: false, lit: true },
+    { y: -62, r: 30, end: 344, big: true, lit: true },
+  ];
+  const thr = ({ y: ny, r: tr, end, big, lit }: (typeof THR)[number]): void => {
+    if (big) poly([[230, ny], [282, ny - Math.sign(ny) * 62], [306, ny - Math.sign(ny) * 62], [280, ny]], lit ? '#5A6478' : '#2A303C');
     const g = bg.createLinearGradient(0, ny - tr, 0, ny + tr);
     g.addColorStop(0, lit ? '#8A96A8' : '#4A5466');
     g.addColorStop(0.45, lit ? '#5A6478' : '#2E3542');
@@ -33,29 +39,27 @@ function starship(t: number): void {
     bg.fillStyle = g;
     bg.beginPath();
     bg.moveTo(200, ny - tr);
-    bg.lineTo(326, ny - tr);
-    bg.lineTo(344, ny - tr - 5);
-    bg.lineTo(344, ny + tr + 5);
-    bg.lineTo(326, ny + tr);
+    bg.lineTo(end - 18, ny - tr);
+    bg.lineTo(end, ny - tr * 1.15);
+    bg.lineTo(end, ny + tr * 1.15);
+    bg.lineTo(end - 18, ny + tr);
     bg.lineTo(200, ny + tr);
     bg.arc(200, ny, tr, Math.PI / 2, Math.PI * 1.5);
     bg.fill();
     bg.fillStyle = '#10131A';
     bg.beginPath();
-    bg.ellipse(344, ny, 9, tr + 5, 0, 0, Math.PI * 2);
+    bg.ellipse(end, ny, tr * 0.26, tr * 1.15, 0, 0, Math.PI * 2);
     bg.fill();
     bg.strokeStyle = 'rgba(16,20,28,.6)';
     bg.lineWidth = 2;
-    for (const x of [300, 318]) {
+    for (const x of [end - 44, end - 26]) {
       bg.beginPath();
       bg.moveTo(x, ny - tr);
       bg.lineTo(x, ny + tr);
       bg.stroke();
     }
   };
-  const ty = tz * Math.cos(ROLL);
-  thr(ty, false);
-  thr(-ty, true);
+  THR.forEach(thr);
   // the hull in low-poly facets, lit from the upper left
   const XS = 14, AS = 7;
   const fx = (i: number): number => -rx + (2 * rx * i) / XS;
@@ -121,16 +125,78 @@ function starship(t: number): void {
     bg.stroke();
   }
   // the engine glows, over the hull
-  for (const ny of [ty, -ty]) {
-    const g = bg.createRadialGradient(350, ny, 0, 350, ny, 54);
+  for (const { y: ny, r: tr, end } of THR) {
+    const gx = end + tr * 0.18, g = bg.createRadialGradient(gx, ny, 0, gx, ny, tr * 1.3);
     g.addColorStop(0, 'rgba(255,245,210,.95)');
     g.addColorStop(0.35, 'rgba(255,150,50,.85)');
     g.addColorStop(1, 'rgba(255,90,20,0)');
     bg.fillStyle = g;
     bg.beginPath();
-    bg.ellipse(350, ny, 50, tr + 8, 0, 0, Math.PI * 2);
+    bg.ellipse(gx, ny, tr * 1.2, tr * 1.15, 0, 0, Math.PI * 2);
     bg.fill();
   }
+  // a row of windows along the hull, some lit and some dark
+  for (let i = 0; i < 12; i++) {
+    const x = -80 + i * 28, y = at(x, 0.82), f = top(x) / ry;
+    bg.fillStyle = '#2A303C';
+    bg.beginPath();
+    bg.ellipse(x, y, 7.5, 6.5 * f, 0, 0, Math.PI * 2);
+    bg.fill();
+    bg.fillStyle = [1, 4, 5, 9].includes(i) ? '#0A1016' : 'rgba(150,235,255,.85)';
+    bg.beginPath();
+    bg.ellipse(x, y, 5, 4.5 * f, 0, 0, Math.PI * 2);
+    bg.fill();
+  }
+  // a big jagged hole torn in the hull, with bent plates round it, broken ribs and a fire inside
+  // the edge of the hole: a lumpy outline with many small uneven teeth, so it reads as torn metal
+  const hx = 40, hth = 1.0, hw = 60, hh = 0.4, TEETH = 34;
+  const jag = (k: number, wob = 0): number[][] =>
+    Array.from({ length: TEETH }, (_, i) => {
+      const a = (i / TEETH) * Math.PI * 2;
+      const lump = 1 + 0.2 * Math.sin(a * 2 + 0.6) + 0.12 * Math.cos(a * 3 + 1.9);
+      const tooth = (i % 2 ? -0.1 : 0.06) * (1 + Math.sin(i * 4.1)) + (i % 7 === 3 ? 0.22 : 0);
+      const rr = (lump + tooth) * k + Math.sin(i * 7.3) * wob, x = hx + Math.cos(a) * hw * rr;
+      return [x, at(x, hth + Math.sin(a) * hh * rr)];
+    });
+  const sx = hx, sy = at(hx, hth), soot = bg.createRadialGradient(sx, sy, 20, sx, sy, 110);
+  soot.addColorStop(0, 'rgba(10,6,4,.8)');
+  soot.addColorStop(1, 'rgba(10,6,4,0)');
+  bg.save();
+  bg.beginPath();
+  P.forEach(([x, y], i) => (i ? bg.lineTo(x, y) : bg.moveTo(x, y)));
+  bg.clip();
+  bg.fillStyle = soot;
+  bg.fillRect(sx - 120, sy - 120, 240, 240);
+  bg.restore();
+  // bent plates peeling back round the edge, then the cut edge of the hull's skin
+  poly(jag(1.16, 0.08), '#5A6474');
+  poly(jag(1.08, 0.05), '#8E98A8');
+  poly(jag(1.03), '#3A4250');
+  const hole = jag(1);
+  poly(hole, '#06070B');
+  poly(jag(0.82, 0.08), '#14161C');
+  bg.save();
+  bg.beginPath();
+  hole.forEach(([x = 0, y = 0], i) => (i ? bg.lineTo(x, y) : bg.moveTo(x, y)));
+  bg.clip();
+  const fire = bg.createRadialGradient(hx + 8, at(hx, hth + 0.15), 0, hx + 8, at(hx, hth + 0.15), 50);
+  fire.addColorStop(0, `rgba(255,170,60,${0.75 + Math.sin(t * 9) * 0.15})`);
+  fire.addColorStop(0.5, 'rgba(200,60,20,.45)');
+  fire.addColorStop(1, 'rgba(60,10,0,0)');
+  bg.fillStyle = fire;
+  bg.fillRect(hx - 90, -200, 180, 400);
+  bg.strokeStyle = '#2A2E38';
+  bg.lineWidth = 4;
+  for (const dx of [-30, 0, 30]) {
+    bg.beginPath();
+    for (let j = 0; j <= 8; j++) {
+      const th = hth - 0.6 + (1.2 * j) / 8, x = hx + dx - Math.sin(th + ROLL) * 4;
+      if (j) bg.lineTo(x, at(x, th) + 6);
+      else bg.moveTo(x, at(x, th) + 6);
+    }
+    bg.stroke();
+  }
+  bg.restore();
   const sc = bg.createLinearGradient(-rx, 0, -rx * 0.75, 0);
   sc.addColorStop(0, 'rgba(20,10,6,.85)');
   sc.addColorStop(1, 'rgba(20,10,6,0)');
@@ -148,8 +214,12 @@ function starship(t: number): void {
     bg.ellipse(-150 + Math.cos(a) * r, 2 + Math.sin(a) * 6, 14, 4, 0, 0, Math.PI * 2);
     bg.fill();
   }
-  plume(-370, -6, t * 1.4, '#D8E4E8', 9, 1.6, 0.9);
-  plume(-20, -40, t, '#2A2C34', 7, 1.4, 1.1, 0.3);
+  plume(-450, -6, t * 1.4, '#D8E4E8', 9, 1.6, 0.9);
+  {
+    // the smoke rises from the hole: its place in the district, through the ship's scale, lift and tilt
+    const hy = at(hx, hth), c = Math.cos(-0.3), sn = Math.sin(-0.3);
+    plume(1.25 * (20 + hx * c - hy * sn), 1.25 * (-96 + hx * sn + hy * c), t, '#2A2C34', 8, 1.4, 1.1, 0.4);
+  }
   const wg = bg.createLinearGradient(0, 2, 0, 60);
   wg.addColorStop(0, 'rgba(6,40,52,.88)');
   wg.addColorStop(1, 'rgba(2,14,22,.96)');
