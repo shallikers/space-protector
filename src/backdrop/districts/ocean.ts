@@ -14,51 +14,124 @@ function starship(t: number): void {
     const a = (i / N) * Math.PI * 2;
     return [Math.cos(a) * rx, Math.sin(a) * ry * (1 + egg * Math.cos(a)), a] as const;
   });
-  const I = P.map(([x, y]) => [x * 0.6 + 10, y * 0.45 - ry * 0.2] as const);
-  // the thrusters are set into the back of the hull: drawn first, so the hull covers their inner half
-  const set = top(255);
-  for (const s of [-1, 1]) {
-    const ny = s * set;
-    poly([[200, ny], [262, ny + s * 52], [292, ny + s * 52], [250, ny]], s < 0 ? '#5A6478' : '#2A303C');
-    poly([[170, ny - 22], [330, ny - 26], [340, ny], [330, ny + 26], [170, ny + 22]], s < 0 ? '#4E586A' : '#262C38');
+  // the ship has rolled on its long axis: a mark at angle `th` round the hull (0 is the top) is seen at th + ROLL
+  const ROLL = 0.55;
+  const at = (x: number, th: number): number => -top(x) * Math.cos(th + ROLL);
+  /** A band painted on the hull between two angles, from x0 to x1, following its curve. */
+  const band = (x0: number, x1: number, th0: number, th1: number, col: string | CanvasGradient): void => {
+    const xs = Array.from({ length: 25 }, (_, i) => x0 + ((x1 - x0) * i) / 24);
+    poly([...xs.map((x) => [x, at(x, th0)]), ...xs.reverse().map((x) => [x, at(x, th1)])], col);
+  };
+  // the thrusters: round, wide, and set deep into the back of the hull, so only their rear ends show
+  const tr = 34, tz = 0.56 * ry;
+  const thr = (ny: number, lit: boolean): void => {
+    poly([[230, ny], [282, ny - Math.sign(ny) * 62], [306, ny - Math.sign(ny) * 62], [280, ny]], lit ? '#5A6478' : '#2A303C');
+    const g = bg.createLinearGradient(0, ny - tr, 0, ny + tr);
+    g.addColorStop(0, lit ? '#8A96A8' : '#4A5466');
+    g.addColorStop(0.45, lit ? '#5A6478' : '#2E3542');
+    g.addColorStop(1, '#161A22');
+    bg.fillStyle = g;
+    bg.beginPath();
+    bg.moveTo(200, ny - tr);
+    bg.lineTo(326, ny - tr);
+    bg.lineTo(344, ny - tr - 5);
+    bg.lineTo(344, ny + tr + 5);
+    bg.lineTo(326, ny + tr);
+    bg.lineTo(200, ny + tr);
+    bg.arc(200, ny, tr, Math.PI / 2, Math.PI * 1.5);
+    bg.fill();
+    bg.fillStyle = '#10131A';
+    bg.beginPath();
+    bg.ellipse(344, ny, 9, tr + 5, 0, 0, Math.PI * 2);
+    bg.fill();
+    bg.strokeStyle = 'rgba(16,20,28,.6)';
+    bg.lineWidth = 2;
+    for (const x of [300, 318]) {
+      bg.beginPath();
+      bg.moveTo(x, ny - tr);
+      bg.lineTo(x, ny + tr);
+      bg.stroke();
+    }
+  };
+  const ty = tz * Math.cos(ROLL);
+  thr(ty, false);
+  thr(-ty, true);
+  // the hull in low-poly facets, lit from the upper left
+  const XS = 14, AS = 7;
+  const fx = (i: number): number => -rx + (2 * rx * i) / XS;
+  for (let i = 0; i < XS; i++) {
+    for (let j = 0; j < AS; j++) {
+      const a0 = (Math.PI * j) / AS, a1 = (Math.PI * (j + 1)) / AS, am = (a0 + a1) / 2, x0 = fx(i), x1 = fx(i + 1);
+      const k = Math.max(0, Math.cos(am) * 0.75 + Math.sin(am) * 0.3 - ((x0 + x1) / 2 / rx) * 0.25);
+      poly([[x0, -top(x0) * Math.cos(a0)], [x1, -top(x1) * Math.cos(a0)], [x1, -top(x1) * Math.cos(a1)], [x0, -top(x0) * Math.cos(a1)]], css(mix(D, L, 0.1 + k * 0.75)));
+    }
   }
-  for (let i = 0; i < N; i++) {
-    const j = (i + 1) % N, pi = pick(P, i), pj = pick(P, j);
-    const a = (pi[2] + pj[2] + (j === 0 ? Math.PI * 2 : 0)) / 2, k = Math.max(0, -Math.cos(a) * 0.45 - Math.sin(a) * 0.85);
-    poly([pi, pj, pick(I, j), pick(I, i)], css(mix(D, L, 0.12 + k * 0.8)));
+  // a deck panel, and the yellow and pink stripes, all painted on the hull and running its full length
+  band(-250, 285, -0.25, 0.25, 'rgba(74,84,102,.75)');
+  band(-112, 296, 0.42, 0.5, '#FFC21F');
+  band(-112, 296, 0.56, 0.62, '#FF4FA8');
+  // the seams between the hull plates: rings round the hull and lines along it, lying on its surface
+  bg.strokeStyle = 'rgba(16,20,28,.5)';
+  bg.lineWidth = 1.6;
+  for (let i = 2; i < XS - 1; i += 2) {
+    const x = fx(i);
+    bg.beginPath();
+    for (let j = 0; j <= 12; j++) {
+      const a = (Math.PI * j) / 12, y = -top(x) * Math.cos(a), xx = x - Math.sin(a) * 6;
+      if (j) bg.lineTo(xx, y);
+      else bg.moveTo(xx, y);
+    }
+    bg.stroke();
   }
-  poly(I, '#4A5466');
-  for (const s of [-1, 1]) {
-    const ny = s * set, g = bg.createRadialGradient(346, ny, 0, 346, ny, 40);
+  for (const th of [-0.35, 0.95, 1.55]) {
+    bg.beginPath();
+    for (let i = 0; i <= 30; i++) {
+      const x = -rx + (2 * rx * i) / 30, y = at(x, th);
+      if (i) bg.lineTo(x, y);
+      else bg.moveTo(x, y);
+    }
+    bg.stroke();
+  }
+  // a big window on the front, curving with the hull
+  const wx0 = -250, wx1 = -118;
+  const glass = bg.createLinearGradient(wx0, -50, wx1, 30);
+  glass.addColorStop(0, '#0C3A4A');
+  glass.addColorStop(0.5, '#062230');
+  glass.addColorStop(1, '#020A12');
+  band(wx0 - 6, wx1 + 6, -0.3, 0.98, '#2A303C');
+  band(wx0, wx1, -0.22, 0.9, glass);
+  band(wx0 + 14, wx0 + 70, -0.12, 0.04, 'rgba(180,240,255,.35)');
+  bg.strokeStyle = '#2A303C';
+  bg.lineWidth = 3;
+  for (const x of [-206, -162]) {
+    bg.beginPath();
+    bg.moveTo(x, at(x, -0.22));
+    bg.lineTo(x, at(x, 0.9));
+    bg.stroke();
+  }
+  glowDisc(-184, at(-184, 0.4), 34, 'rgba(90,220,255,A)', 0.25);
+  // aerials standing up from the top of the hull
+  for (let k = 0; k < 4; k++) {
+    const x = 40 + k * 18, y = at(x, -ROLL + 0.12);
+    bg.strokeStyle = '#8A94A4';
+    bg.lineWidth = 1.5;
+    bg.beginPath();
+    bg.moveTo(x, y);
+    bg.lineTo(x + 6, y - 34 - k * 6);
+    bg.stroke();
+  }
+  // the engine glows, over the hull
+  for (const ny of [ty, -ty]) {
+    const g = bg.createRadialGradient(350, ny, 0, 350, ny, 54);
     g.addColorStop(0, 'rgba(255,245,210,.95)');
     g.addColorStop(0.35, 'rgba(255,150,50,.85)');
     g.addColorStop(1, 'rgba(255,90,20,0)');
     bg.fillStyle = g;
     bg.beginPath();
-    bg.ellipse(346, ny, 40, 30, 0, 0, Math.PI * 2);
+    bg.ellipse(350, ny, 50, tr + 8, 0, 0, Math.PI * 2);
     bg.fill();
   }
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 56;
-    bg.strokeStyle = 'rgba(16,20,28,.55)';
-    bg.lineWidth = 2;
-    bg.beginPath();
-    bg.moveTo(x, -top(x) * 0.66);
-    bg.lineTo(x + 6, top(x) * 0.4);
-    bg.stroke();
-  }
-  poly([[-160, -top(-160) * 0.62], [220, -top(220) * 0.74], [220, -top(220) * 0.68], [-160, -top(-160) * 0.55]], '#FFC21F');
-  poly([[-160, -top(-160) * 0.47], [220, -top(220) * 0.6], [220, -top(220) * 0.56], [-160, -top(-160) * 0.42]], '#FF4FA8');
-  for (let k = 0; k < 4; k++) {
-    const x = 40 + k * 18;
-    bg.strokeStyle = '#8A94A4';
-    bg.lineWidth = 1.5;
-    bg.beginPath();
-    bg.moveTo(x, -top(x) * 0.8);
-    bg.lineTo(x + 6, -top(x) * 0.8 - 34 - k * 6);
-    bg.stroke();
-  }
-  const sc = bg.createLinearGradient(-rx, 0, -rx * 0.2, 0);
+  const sc = bg.createLinearGradient(-rx, 0, -rx * 0.75, 0);
   sc.addColorStop(0, 'rgba(20,10,6,.85)');
   sc.addColorStop(1, 'rgba(20,10,6,0)');
   bg.fillStyle = sc;
