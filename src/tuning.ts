@@ -221,7 +221,7 @@ export const tuning = {
     /** How fast the splash screen drifts across the world. */
     splashDrift: 40,
     /** The attract mode camera sweep, in seconds from the S of SPACE to the last R of PROTECTOR. It eases like elastic into each turn. */
-    sweepTime: 7,
+    sweepTime: 5,
     /** The share of each sweep spent speeding up, and again slowing down. The middle cruises at a steady top speed. */
     sweepRamp: 0.3,
     /** How the speed builds in each ramp. 1 is a straight line. Higher picks up quicker, then eases into top speed. */
