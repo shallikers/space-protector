@@ -305,7 +305,7 @@ export class Play {
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     const ship = playing ? this.ship : null;
-    for (const m of this.men) m.update(dt, ship, this.#random);
+    for (const m of this.men) m.update(dt, ship, this.#random, realDt);
     this.laser.update(dt);
   }
 

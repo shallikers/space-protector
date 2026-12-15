@@ -60,7 +60,11 @@ export class Man {
     return Math.min(1, (openAt - this.y) / (m.floatSpeed * m.chuteOpenTime));
   }
 
-  update(dt: number, ship: { x: number; alive: boolean } | null, random: Random): void {
+  /**
+   * Moves him on. The drop runs on real time, `realDt`, so slow motion from a
+   * smart bomb or a lost ship never keeps him in the air after the message has gone.
+   */
+  update(dt: number, ship: { x: number; alive: boolean } | null, random: Random, realDt = dt): void {
     const m = tuning.men;
     this.t += dt;
     this.phase += dt;
@@ -69,7 +73,7 @@ export class Man {
     if (this.state === 'dropping') {
       // Free fall until the parachute opens, then a slow float down.
       const openAt = GROUND_Y + m.openHeight;
-      this.y -= (this.y > openAt ? m.fallSpeed : m.floatSpeed) * dt;
+      this.y -= (this.y > openAt ? m.fallSpeed : m.floatSpeed) * realDt;
       if (this.y <= GROUND_Y) {
         this.y = GROUND_Y;
         this.state = 'landing';

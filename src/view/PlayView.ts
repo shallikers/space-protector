@@ -264,7 +264,7 @@ export class PlayView {
    */
   #poseMan(man: Man, m: ManModel, i: number, realDt: number): void {
     const t = tuning.men, p = man.phase;
-    let armL = 0.12, armR = -0.12, legL = 0, legR = 0, swing = 0, squash = 1, sway = 0, face = man.facing * 0.9;
+    let armL = -0.12, armR = 0.12, legL = 0, legR = 0, swing = 0, squash = 1, sway = 0, face = man.facing * 0.9;
     if (man.state === 'dropping') {
       face = 0;
       if (man.chute <= 0) {
@@ -289,8 +289,8 @@ export class PlayView {
       squash = 1 - 0.28 * bend;
       legL = -0.35 * bend;
       legR = 0.35 * bend;
-      armL = 0.12 - 0.6 * bend;
-      armR = -0.12 + 0.6 * bend;
+      armL = -0.12 - 0.6 * bend;
+      armR = 0.12 + 0.6 * bend;
     } else if (man.wave > 0) {
       face = 0;
       armR = 2.6 + Math.sin(p * 9) * 0.45;

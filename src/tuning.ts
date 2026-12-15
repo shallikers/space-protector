@@ -171,9 +171,9 @@ export const tuning = {
     dropFrom: 20,
     dropSpread: 70,
     /** They fall fast, then the parachute opens this high above the ground and they float down slowly. */
-    fallSpeed: 600,
-    openHeight: 70,
-    floatSpeed: 80,
+    fallSpeed: 800,
+    openHeight: 180,
+    floatSpeed: 140,
     /** How long the parachute takes to open, how long his knees stay bent on landing, and how long the parachute takes to crumple and fade. */
     chuteOpenTime: 0.25,
     landTime: 0.45,
