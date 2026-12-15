@@ -121,12 +121,18 @@ test('the flight model and keys can be switched from the menu', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('the theme name shows only in test mode', async ({ page }) => {
+test('the theme name shows in test mode, and never in the published game', async ({ page }) => {
   const errors = await open(page, '?test');
   await waitForMode(page, 'home');
   await page.keyboard.press('KeyT');
   await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
   expect((await snapshot(page)).themeNote).toBeGreaterThan(0);
+  // The published game, with no ?test, steps the theme but never shows its name.
+  errors.push(...(await open(page)));
+  await waitForMode(page, 'home');
+  await page.keyboard.press('KeyT');
+  await expect.poll(async () => (await snapshot(page)).theme).toBe('ocean');
+  expect((await snapshot(page)).themeNote).toBe(0);
   expect(errors).toEqual([]);
 });
 
