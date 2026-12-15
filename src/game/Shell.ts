@@ -62,6 +62,19 @@ const NEAR_BLASTS: ReadonlyArray<readonly [Action, BlastSize]> = [
   ['blastBig', 'big'],
 ];
 
+/**
+ * One sweep's motion, for u from 0 to 1: position from 0 to 1, and speed in sweeps per unit of u.
+ * The speed rises smoothly over the first `ramp` of the sweep, holds, then falls over the last `ramp`.
+ */
+export function sweepProfile(u: number, ramp: number): { pos: number; speed: number } {
+  const r = Math.min(0.5, Math.max(0.001, ramp)), top = 1 / (1 - r);
+  const rise = (x: number): number => top * (x / 2 - (r / (2 * Math.PI)) * Math.sin((Math.PI * x) / r));
+  const v = (x: number): number => (top * (1 - Math.cos((Math.PI * x) / r))) / 2;
+  if (u < r) return { pos: rise(u), speed: v(u) };
+  if (u > 1 - r) return { pos: 1 - rise(1 - u), speed: v(1 - u) };
+  return { pos: top * (r / 2 + u - r), speed: top };
+}
+
 export class Shell {
   mode: ShellMode = 'splash';
   /** Time in this mode. */
@@ -77,7 +90,7 @@ export class Shell {
   readonly themeChanged = new Signal<ThemeId>();
 
   #attract = 0;
-  #lastSweep = 1;
+  #themeSweep = 0;
   #homeBlast = 0.5;
   #homeCamV = 0;
   readonly #world: World;
@@ -140,7 +153,7 @@ export class Shell {
   goHome(): void {
     this.mode = 'home';
     this.t = 0;
-    this.#lastSweep = 1;
+    this.#themeSweep = 0;
     this.#play.toHome();
   }
 
@@ -184,20 +197,18 @@ export class Shell {
     const s = tuning.shell;
     const world = this.#world;
     const random = this.#random;
-    // The camera swings like a weight on elastic between the first letter and the last,
-    // each in turn centred on screen. It starts on the S of SPACE, moving right.
+    // The camera sweeps between the first letter and the last, each in turn centred on screen.
+    // It starts on the S of SPACE, moving right. Each sweep speeds up smoothly, cruises, then
+    // slows smoothly into the turn, like a camera crane.
     const first = this.title[0]?.x ?? 0, last = this.title[this.title.length - 1]?.x ?? 0;
-    const mid = (first + last) / 2, half = (last - first) / 2, rate = Math.PI / s.sweepTime;
-    const phase = this.t * rate, k = s.sweepElastic;
-    // A plain swing runs -1 to 1. Squeezing it through tanh keeps it longer near each end and speeds up the middle.
-    const swing = -Math.cos(phase), norm = k > 0 ? Math.tanh(k) : 1;
-    const pos = k > 0 ? Math.tanh(k * swing) / norm : swing;
-    const slope = k > 0 ? (k * (1 - Math.tanh(k * swing) ** 2)) / norm : 1;
-    this.#homeCamV = half * rate * Math.sin(phase) * slope;
-    world.camX = wrapX(mid + half * pos);
-    const direction = Math.sin(phase) >= 0 ? 1 : -1;
-    if (direction !== this.#lastSweep) {
-      this.#lastSweep = direction;
+    const span = last - first, sweeps = this.t / s.sweepTime, index = Math.floor(sweeps);
+    const { pos, speed } = sweepProfile(sweeps - index, s.sweepRamp);
+    const direction = index % 2 === 0 ? 1 : -1;
+    world.camX = wrapX(direction > 0 ? first + span * pos : last - span * pos);
+    this.#homeCamV = (direction * span * speed) / s.sweepTime;
+    // The theme changes once per there-and-back, as the camera sets off again from the S.
+    if (index > 0 && index % 2 === 0 && index !== this.#themeSweep) {
+      this.#themeSweep = index;
       this.#attract = (this.#attract + 1) % LINEUP.length;
       this.setTheme(LINEUP[this.#attract] ?? LINEUP[0]);
       this.#blasts.clearFar();

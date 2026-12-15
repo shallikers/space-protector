@@ -100,13 +100,13 @@ describe('the shell', () => {
     expect(testing.themeNote).toBeGreaterThan(0);
   });
 
-  it('shows a different theme on each sweep of attract mode', () => {
+  it('shows a different theme on each there-and-back of attract mode', () => {
     const { shell } = setUp();
     toHome(shell);
     const seen: string[] = [shell.theme];
     shell.themeChanged.connect((t) => seen.push(t));
     const sweep = tuning.shell.sweepTime;
-    for (let t = 0; t < sweep * 3; t += 0.1) shell.update(0.1, frame());
+    for (let t = 0; t < sweep * 6; t += 0.1) shell.update(0.1, frame());
     expect(seen.length).toBeGreaterThanOrEqual(3);
     expect(new Set(seen).size).toBe(seen.length);
   });
