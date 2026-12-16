@@ -79,27 +79,41 @@ export class Lander implements Target {
   /** Turns it into a mutant, hunting from where it is. */
   mutate(): void {
     this.mutant = true;
+    this.jinkIn = 0;
     this.mode = 'flying';
     this.prey = null;
     this.x = this.xd;
   }
 
+  /** A mutant's current jink: its height above or below the ship, its speed, and the time to the next one. */
+  jinkY = 0;
+  jinkSpeed = 0;
+  jinkIn = 0;
+
   /**
-   * A mutant's move: about twice a lander's speed, always heading for the ship
-   * to ram it, wandering up and down a little as it goes. With no ship to chase,
+   * A mutant's move: fast and erratic, always heading for the ship to ram it.
+   * Every so often it jinks to a new height around the ship's and its speed
+   * jumps. Close to the ship it lunges at it, level. With no ship to chase,
    * it carries on the way it was going.
    */
-  hunt(dt: number, ship: { x: number; y: number; alive: boolean } | null): void {
+  hunt(dt: number, ship: { x: number; y: number; alive: boolean } | null, random: Random): void {
     const m = tuning.mutants, l = tuning.landers;
     this.t += dt;
+    this.jinkIn -= dt;
+    if (this.jinkIn <= 0) {
+      this.jinkIn = m.jinkMin + random() * m.jinkExtra;
+      this.jinkY = (random() * 2 - 1) * m.jinkHeight;
+      this.jinkSpeed = m.speed * (1 + (random() * 2 - 1) * m.surge);
+    }
+    const dir = this.vx < 0 ? -1 : 1;
     if (ship?.alive) {
       const dx = rel(ship.x, this.xd);
-      if (Math.abs(dx) > m.turnGap) this.vx = Math.sign(dx) * m.speed;
-      const wander = Math.sin(this.t * m.wanderRate) * m.wander;
-      const dy = ship.y + wander - this.y;
-      this.y += Math.max(-m.climb * dt, Math.min(m.climb * dt, dy));
-    } else if (Math.abs(this.vx) < m.speed) {
-      this.vx = (this.vx < 0 ? -1 : 1) * m.speed;
+      const heading = Math.abs(dx) > m.turnGap ? Math.sign(dx) : dir;
+      this.vx = heading * this.jinkSpeed;
+      const aim = ship.y + (Math.abs(dx) < m.lungeRange ? 0 : this.jinkY);
+      this.y += Math.max(-m.climb * dt, Math.min(m.climb * dt, aim - this.y));
+    } else {
+      this.vx = dir * this.jinkSpeed;
     }
     this.x = wrapX(this.x + this.vx * dt);
     this.xd = this.x;

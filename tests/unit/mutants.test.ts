@@ -32,42 +32,57 @@ describe('mutants', () => {
     expect(lander.mutant).toBe(true);
   });
 
-  it('head for the ship at about twice a lander\'s speed, and climb or dive to meet it', () => {
-    const l = mutant();
-    const ship = { x: 1600, y: 150, alive: true };
-    l.hunt(STEP, ship);
-    expect(l.vx).toBe(tuning.mutants.speed);
-    expect(tuning.mutants.speed / tuning.landers.drift).toBeGreaterThan(1.8);
+  it('head for the ship far faster than it cruises, so they can run it down from behind', () => {
+    const l = mutant(), random = seeded(9);
+    const ship = { x: 1000 + 3000, y: 0, alive: true };
+    expect(tuning.mutants.speed).toBeGreaterThan(tuning.ship.cruise * 3);
     const gap = Math.abs(rel(ship.x, l.xd));
-    for (let i = 0; i < 60; i++) l.hunt(STEP, ship);
-    expect(gap - Math.abs(rel(ship.x, l.xd))).toBeCloseTo(tuning.mutants.speed, -1);
-    expect(l.y).toBeGreaterThan(50);
+    for (let i = 0; i < 60; i++) l.hunt(STEP, ship, random);
+    const closed = gap - Math.abs(rel(ship.x, l.xd));
+    expect(closed).toBeGreaterThan(tuning.mutants.speed * (1 - tuning.mutants.surge) - 5);
+    expect(closed).toBeLessThan(tuning.mutants.speed * (1 + tuning.mutants.surge) + 5);
   });
 
   it('turn round to chase a ship that has passed them', () => {
-    const l = mutant();
+    const l = mutant(), random = seeded(10);
     l.vx = tuning.mutants.speed;
     const ship = { x: 600, y: 0, alive: true };
-    for (let i = 0; i < 30; i++) l.hunt(STEP, ship);
+    for (let i = 0; i < 30; i++) l.hunt(STEP, ship, random);
     expect(l.vx).toBeLessThan(0);
   });
 
-  it('wander up and down around the ship\'s height rather than sitting on it', () => {
-    const l = mutant();
-    const ship = { x: 1000 + 3000, y: 0, alive: true };
-    const ys: number[] = [];
+  it('move erratically: sudden jinks up and down, and changes of speed', () => {
+    const l = mutant(), random = seeded(11);
+    const ship = { x: 1000 + 20000, y: 0, alive: true };
+    const ys: number[] = [], speeds = new Set<number>();
+    let turns = 0, lastDy = 0;
     for (let i = 0; i < 6 * 60; i++) {
-      l.hunt(STEP, ship);
+      const y = l.y;
+      l.hunt(STEP, ship, random);
       ys.push(l.y);
+      speeds.add(Math.round(Math.abs(l.vx)));
+      const dy = Math.sign(l.y - y);
+      if (dy !== 0 && lastDy !== 0 && dy !== lastDy) turns++;
+      if (dy !== 0) lastDy = dy;
     }
-    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(tuning.mutants.wander);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(tuning.mutants.jinkHeight);
+    expect(turns).toBeGreaterThanOrEqual(3);
+    expect(speeds.size).toBeGreaterThan(5);
+  });
+
+  it('lunge at the ship, level with it, once close', () => {
+    const l = mutant(), random = seeded(12);
+    l.y = 60;
+    const ship = { x: 1000 + 150, y: 0, alive: true };
+    for (let i = 0; i < 10; i++) l.hunt(STEP, ship, random);
+    expect(Math.abs(l.y - ship.y)).toBeLessThan(5);
   });
 
   it('carry on the way they were going when there is no ship', () => {
     const l = mutant();
     l.vx = -5;
-    l.hunt(STEP, null);
-    expect(l.vx).toBe(-tuning.mutants.speed);
+    l.hunt(STEP, null, seeded(13));
+    expect(l.vx).toBeLessThan(-tuning.mutants.speed * (1 - tuning.mutants.surge) + 1);
   });
 
   it('never fire missiles, never take men, and are not steered by the flock', () => {

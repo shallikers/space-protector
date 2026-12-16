@@ -340,7 +340,7 @@ export class Play {
     this.bomb.update(realDt, this.#world, this.#blasts, this.targets(), this.kill);
     steerLanders(this.landers, this.#obstacles, dt, this.#random);
     const prey = playing && this.ship.alive ? this.ship : null;
-    for (const l of this.landers) if (l.alive && l.mutant) l.hunt(dt, prey);
+    for (const l of this.landers) if (l.alive && l.mutant) l.hunt(dt, prey, this.#random);
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     this.missiles.update(dt, this.landers, playing ? this.ship : null, this.#world, this.#random);

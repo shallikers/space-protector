@@ -227,8 +227,8 @@ export class SpaceProtector {
     play.missiles.clear();
     ship.shield = 0;
     ship.flyIn = 0;
-    // Level with the ship, with its wander timed to pass through the ship's height as they meet.
-    Object.assign(lander, { xd: wrapX(ship.x + ship.facing * 200), y: ship.y, t: (2 * Math.PI - 0.6) / tuning.mutants.wanderRate });
+    // Ahead of the ship and level with it: close in, it lunges straight at the ship.
+    Object.assign(lander, { xd: wrapX(ship.x + ship.facing * 200), y: ship.y });
     lander.mutate();
   }
 
