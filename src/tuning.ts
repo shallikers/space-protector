@@ -36,6 +36,15 @@ export const tuning = {
     stars: 0.2,
   },
 
+  radar: {
+    /** The size of the small pictures of the districts along the radar's foot, against their size on the main screen. */
+    pictures: 0.32,
+    /** The flashing ring round a lander that is taking a man: its size in pixels, how far it pulses out, and how many flashes a second. */
+    ringSize: 6,
+    ringPulse: 3,
+    ringFlash: 3,
+  },
+
   ship: {
     /** Planetoid flight: the speed with no thrust. */
     cruise: 170,
@@ -103,7 +112,7 @@ export const tuning = {
     /** How close a target must be to the beam's line to be hit. */
     hitDarts: 14,
     hitLanders: 22,
-    hitEggs: 30,
+    hitEggs: 15,
     hitMen: 12,
     /** How far behind the nose a target can still be hit. */
     hitBehind: 12,
@@ -142,7 +151,9 @@ export const tuning = {
     minY: 40,
     rangeY: 140,
     bob: 20,
-    scale: 20,
+    /** A little smaller than a lander, lying on its side, and how fast it spins about its long axis. */
+    scale: 12,
+    spin: 1.6,
     /** The length of one Morse dot, for the light on top of each egg. */
     morseDot: 0.14,
     /** The word the light spells out, over and over. */
@@ -239,6 +250,9 @@ export const tuning = {
     /** How many men can be taken at once: this many at first, one more each biome, up to the most. */
     startLimit: 2,
     maxLimit: 4,
+    /** After an abduction starts, and at the start of a game, no lander may start one for at least restMin seconds, and up to restExtra more. */
+    restMin: 10,
+    restExtra: 10,
     /** A lander starts an abduction when it passes this close over a man. */
     startReach: 10,
     /** Its slow, straight moves: down to the man, and up with him. */
@@ -326,6 +340,8 @@ export const tuning = {
     /** How strongly the shield glows: its fill and its edges. */
     shieldFill: 0.22,
     shieldEdge: 0.55,
+    /** How fast the shield turns about the ship's nose-to-tail line, in radians a second. */
+    shieldSpin: 1.1,
     /** GAME OVER: the pause before the first letter, the gap between letters, and each letter's flight. */
     overStart: 0.4,
     overStagger: 0.12,

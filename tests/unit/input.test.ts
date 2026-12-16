@@ -55,6 +55,28 @@ describe('the input layer', () => {
     expect(input.poll().pressed('reverse')).toBe(true);
   });
 
+  it('lets A and Z climb and dive with the arrow keys', () => {
+    const w = fakeWindow();
+    const input = new InputLayer('arrows', w.target);
+    w.key('keydown', 'KeyA');
+    expect(input.poll().held('up')).toBe(true);
+    w.key('keyup', 'KeyA');
+    w.key('keydown', 'KeyZ');
+    const f = input.poll();
+    expect(f.held('up')).toBe(false);
+    expect(f.held('down')).toBe(true);
+  });
+
+  it('lets the left and right arrows turn the ship with the Planetoid keys', () => {
+    const w = fakeWindow();
+    const input = new InputLayer('planetoid', w.target);
+    w.key('keydown', 'ArrowLeft');
+    expect(input.poll().pressed('left')).toBe(true);
+    w.key('keyup', 'ArrowLeft');
+    w.key('keydown', 'ArrowRight');
+    expect(input.poll().pressed('right')).toBe(true);
+  });
+
   it('makes T the next theme action', () => {
     const w = fakeWindow();
     const input = new InputLayer('planetoid', w.target);

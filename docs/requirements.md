@@ -68,7 +68,7 @@ The screen is 16:9 with a small frame. There is no room for a cabinet frame with
 The frame is styled like the cockpit of a 1980s aircraft. The radar and the main screen are separate windows, set into a retro instrument panel. The important data is laid over the screens, like a head-up display.
 
 - **Instrument panel.** A slim, slightly retro panel frames the whole screen. It has bevelled edges, as if the screens are set into it, in the ShalliGames purple.
-- **Radar window.** A full-width window at the top shows the whole five-screen world, not only the player's view. Each object type has its own coloured dot, and the player's ship is white. The terrain outline runs along its bottom. Brackets mark the part of the world on screen.
+- **Radar window.** A full-width window at the top shows the whole five-screen world, not only the player's view. Each object type has its own coloured dot, and the player's ship is white. The terrain outline runs along its bottom, with a small picture of each district: the same scene as on the main screen, not a symbol. A lander taking a man has a flashing ring round its dot, to draw the eye. Brackets mark the part of the world on screen.
 - **Main window.** The play area, set into the panel below the radar.
 - **Overlaid data.** The score and high score are laid over the windows in the low-poly letters, not given a band of their own. Lives show as a row of small 3D ships, and smart bombs as a row of small 3D bombs.
 
@@ -157,11 +157,9 @@ The ship is the hero model of the game, so it gets the most detail and polish. I
 - **Jets.** The jets fire when the ship accelerates. The flames grow and brighten with thrust, with a glow behind at full speed.
 - **Reverse.** The ship makes a quick turn with a bank as it swings round to face the other way. There is no barrel roll: it was tried and taken out. The camera sweep happens at the same time, so the turn costs no extra time.
 - **Changing your mind.** Reversing again mid-turn is allowed. The ship turns back from wherever it is.
-- **Control during the roll.** The ship can fire and move during the roll, so the player is never held up.
+- **Control during the turn.** The ship can fire and move during the turn, so the player is never held up.
 - **Lighting.** The ship is lit by the same angled light as the mountains, so it sits in the same world.
 - **Level start.** The ship flies in at the start of each level.
-
-The barrel roll is chosen by the rule of cool, but it must never cost the player control.
 
 ### 5.2 Flight Models
 
@@ -176,10 +174,10 @@ The player chooses a flight model and a key layout separately, giving four combi
 
 | Action | Planetoid keys | Arrow keys |
 | --- | --- | --- |
-| Up | A | Up arrow |
-| Down | Z | Down arrow |
-| Left | Comma | Left arrow |
-| Right | Full stop | Right arrow |
+| Up | A | Up arrow, or A |
+| Down | Z | Down arrow, or Z |
+| Left | Comma, or Left arrow | Left arrow |
+| Right | Full stop, or Right arrow | Right arrow |
 | Thrust | Shift | Hold the direction key |
 | Reverse | Space | Press the opposite direction key |
 | Fire | Return | Space |
@@ -187,6 +185,8 @@ The player chooses a flight model and a key layout separately, giving four combi
 | Pause | Escape | Escape |
 
 With the arrow keys, Left and Right thrust in that direction, and the ship turns to face it. So one key press reverses, with no separate reverse key. Tab is the smart bomb in both layouts, so it is always in the same place.
+
+Each layout also takes the other's keys for moving: A and Z climb and dive with the arrow keys, and the Left and Right arrows turn the ship with the Planetoid keys. In the Planetoid layout they turn the ship but do not thrust.
 
 All input goes through one input layer, as in Space Shards. The game asks about actions, such as thrust, never about keys. This keeps the phone version possible later.
 

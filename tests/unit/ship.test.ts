@@ -58,6 +58,8 @@ describe('the ship', () => {
     const ahead = pilotCommand(frame({ held: ['right'] }), 1, 'arrows');
     expect(ahead).toEqual({ climb: 0, thrust: true, reverse: false });
     expect(pilotCommand(frame({ held: ['up', 'thrust'] }), 1, 'planetoid')).toEqual({ climb: 1, thrust: true, reverse: false });
+    // With the Planetoid keys, the way the ship faces turns it but does not thrust.
+    expect(pilotCommand(frame({ held: ['right'] }), 1, 'planetoid').thrust).toBe(false);
   });
 });
 

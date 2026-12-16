@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DISTRICTS } from '../../src/backdrop/districts';
 import { LINEUP, nextTheme, THEMES, themeForLevel } from '../../src/themes/themes';
 import { RAD_H, RAD_W } from '../../src/hud/layout';
 import { VH, VW } from '../../src/game/world';
@@ -21,11 +22,11 @@ describe('the themes', () => {
     expect(nextTheme('tokyo')).toBe('valley');
   });
 
-  it('each give the men two colours, five radar icons and a sky', () => {
+  it('each give the men two colours, five districts and a sky', () => {
     for (const id of LINEUP) {
       const t = THEMES[id];
       expect(t.men).toHaveLength(2);
-      expect(t.icons).toHaveLength(5);
+      expect(DISTRICTS[id]).toHaveLength(5);
       expect(t.sky).toHaveLength(3);
       if (t.middleKind === 'sea') expect(t.sea).toBeDefined();
       if (t.middleKind === 'strip') expect(t.middleStrip).toBeDefined();

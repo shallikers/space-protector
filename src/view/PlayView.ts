@@ -235,7 +235,7 @@ export class PlayView {
     const bubble = new THREE.IcosahedronGeometry(1, 1);
     this.#shield = new THREE.Group();
     this.#shield.add(new THREE.Mesh(bubble, this.#shieldFill), new THREE.Mesh(bubble, this.#shieldEdge));
-    this.#shield.scale.set(2.3, 1.05, 1.1);
+    this.#shield.scale.set(2.3, 1.3, 1.3);
     this.#shield.position.x = 0.3;
     this.ship.root.add(this.#shield);
 
@@ -331,8 +331,9 @@ export class PlayView {
       m.root.visible = e.alive;
       if (!e.alive) return;
       place(m.root, e.x, e.y, DEPTH.egg(i));
-      m.root.rotation.y = e.t * 0.4;
-      m.seams.material.opacity = 0.25 + (Math.sin(e.t * 2.2) + 1) * 0.2;
+      // Spinning about its long axis, which lies across the screen.
+      m.root.rotation.x = e.t * tuning.eggs.spin;
+      m.seams.material.opacity = 0.25 + (Math.sin(e.t * 2.2) + 1) * 0.3;
       m.light.visible = morseOn(e.t);
     });
     play.swarm.darts.forEach((d, i) => {
@@ -522,7 +523,8 @@ export class PlayView {
     const flicker = fade < 0.4 && Math.sin(now * 0.045) < 0 ? 0.35 : 1;
     this.#shieldFill.opacity = tuning.danger.shieldFill * fade * flicker;
     this.#shieldEdge.opacity = tuning.danger.shieldEdge * fade * flicker;
-    this.#shield.rotation.set(now * 0.0007, now * 0.0011, 0);
+    // It turns only about the ship's nose-to-tail line, so the stretched bubble always covers the ship.
+    this.#shield.rotation.set((now / 1000) * tuning.danger.shieldSpin, 0, 0);
   }
 
   /** The GAME OVER letters build themselves, one after another, then bob gently. */

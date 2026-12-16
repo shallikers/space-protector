@@ -128,20 +128,60 @@ export function makeLander(): LanderModel {
 
 export interface EggModel {
   root: THREE.Group;
-  seams: THREE.Mesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>;
+  seams: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   light: THREE.Mesh;
 }
 
+/** The egg's stripes: black and red bands round its long axis. */
+const EGG_STRIPES = { red: 0xd81e2a, black: 0x2a2226 } as const;
+
+/** The egg's outline along its long axis, from the nose to the tail: [position along, radius]. Fatter towards the tail. */
+const EGG_PROFILE: ReadonlyArray<readonly [number, number]> = [
+  [1.3, 0], [1.16, 0.42], [0.86, 0.7], [0.48, 0.86], [0.06, 0.92], [-0.38, 0.9], [-0.8, 0.76], [-1.1, 0.5], [-1.26, 0.22], [-1.3, 0],
+];
+
+/**
+ * The egg: lying on its side, with its long axis across the screen, in black and
+ * red bands. It is turned like wood on a lathe, so each band is a clean ring of
+ * faces. It spins about its long axis. The Morse light sits on its nose.
+ */
 export function makeEgg(): EggModel {
   const g = new THREE.Group();
-  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), mat(0x8a4fd8, { emissive: 0x2a0f4a }));
-  shell.scale.set(1, 1.3, 1);
-  g.add(shell);
-  const seams = new THREE.Mesh(new THREE.IcosahedronGeometry(0.905, 1), new THREE.MeshBasicMaterial({ color: 0xff86c4, wireframe: true, transparent: true, opacity: 0.5 }));
-  seams.scale.set(1, 1.3, 1);
+  // Lathed round the vertical, then laid on its side.
+  const outline = EGG_PROFILE.map(([along, r]) => new THREE.Vector2(r, along));
+  // Smooth normals are worked out before the faces are split, so each band reads as one ring.
+  const geo = new THREE.LatheGeometry(outline, 14).toNonIndexed();
+  geo.rotateZ(-Math.PI / 2);
+  const pos = geo.getAttribute('position');
+  const colours: number[] = [];
+  const red = new THREE.Color(EGG_STRIPES.red), black = new THREE.Color(EGG_STRIPES.black);
+  for (let i = 0; i < pos.count; i += 3) {
+    // Each face takes the colour of the band of the outline it sits in.
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+    let band = 0;
+    while (band < EGG_PROFILE.length - 2 && x < (EGG_PROFILE[band + 1]?.[0] ?? 0)) band++;
+    const col = band % 2 === 0 ? black : red;
+    for (let k = 0; k < 3; k++) colours.push(col.r, col.g, col.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  // Glossy, so the black bands catch the light against the night sky.
+  g.add(new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, flatShading: false, roughness: 0.25, metalness: 0.35 })));
+  // A faint glowing ring where each band meets the next, which pulses.
+  const ring: number[] = [];
+  const sides = 14;
+  for (let b = 1; b < EGG_PROFILE.length - 1; b++) {
+    const [along, r] = EGG_PROFILE[b] ?? [0, 0];
+    for (let k = 0; k < sides; k++) {
+      const a0 = (k / sides) * Math.PI * 2, a1 = ((k + 1) / sides) * Math.PI * 2;
+      ring.push(along, -Math.sin(a0) * r * 1.01, Math.cos(a0) * r * 1.01, along, -Math.sin(a1) * r * 1.01, Math.cos(a1) * r * 1.01);
+    }
+  }
+  const ringGeo = new THREE.BufferGeometry();
+  ringGeo.setAttribute('position', new THREE.Float32BufferAttribute(ring, 3));
+  const seams = new THREE.LineSegments(ringGeo, new THREE.LineBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.3 }));
   g.add(seams);
   const light = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), flat(0xfff1d6));
-  light.position.set(0, 1.22, 0);
+  light.position.set(1.36, 0, 0);
   g.add(light);
   return { root: g, seams, light };
 }

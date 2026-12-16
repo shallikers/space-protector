@@ -18,7 +18,7 @@ function setUp(seed = 4): { random: () => number; abductions: Abductions; man: M
   const lander = new Lander();
   lander.spawn(random);
   Object.assign(lander, { x: 1000, xd: 1000, y: 60, vx: 0 });
-  return { random, abductions: new Abductions(random), man, lander };
+  return { random, abductions: new Abductions(random, { rests: false }), man, lander };
 }
 
 /** Runs the abductions and the men for a while, with no ship, until `done` or the time runs out. */
@@ -34,6 +34,38 @@ const ship = (x: number, y: number, facing: 1 | -1 = 1, vx = 0): Carrier => ({ x
 describe('abduction', () => {
   it('lets 2 men be taken at once at first, then one more each biome, up to 4', () => {
     expect([1, 3, 4, 6, 7, 12, 30].map(Abductions.limit)).toEqual([2, 2, 3, 3, 4, 4, 4]);
+  });
+
+  it('rests between abductions, and at the start of a game, so they do not come too often', () => {
+    const random = seeded(6);
+    const abductions = new Abductions(random);
+    abductions.reset();
+    const men = [0, 1].map((i) => {
+      const m = new Man();
+      m.stand(1000 + i * 500, random);
+      return m;
+    });
+    const landers = men.map((m) => {
+      const l = new Lander();
+      l.spawn(random);
+      Object.assign(l, { x: m.x, xd: m.x, y: 60, vx: 0 });
+      return l;
+    });
+    const taking = (): number => landers.filter((l) => l.mode !== 'flying').length;
+    // Hold the landers still over the men while the time passes.
+    const wait = (seconds: number): void => {
+      for (let i = 0; i < seconds * 60; i++) {
+        for (const l of landers) if (l.mode === 'flying') Object.assign(l, { y: 60 });
+        abductions.update(STEP, landers, men, null, 1);
+      }
+    };
+    wait(tuning.abduction.restMin - 0.5);
+    expect(taking()).toBe(0);
+    wait(tuning.abduction.restExtra + 1);
+    expect(taking()).toBe(1);
+    // The second must wait for a fresh rest, even though the limit allows two.
+    wait(tuning.abduction.restMin - 1);
+    expect(taking()).toBe(1);
   });
 
   it('starts when a lander passes over a man, and the man stops and picks his reactions', () => {
@@ -60,7 +92,7 @@ describe('abduction', () => {
 
   it('never takes more men at once than the limit', () => {
     const random = seeded(5);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     const men = [0, 1, 2, 3].map((i) => {
       const m = new Man();
       m.stand(1000 + i * 500, random);
@@ -176,7 +208,7 @@ describe('rescue', () => {
 
   it('catches a falling man when the ship flies into him, for 500 points', () => {
     const random = seeded(6);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     let points = 0;
     abductions.points.connect((n) => (points += n));
     const man = falling(random);
@@ -189,7 +221,7 @@ describe('rescue', () => {
 
   it('hangs each man caught after the first a little further forward, below the ship, legs swinging with it', () => {
     const random = seeded(7);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     const a = falling(random), b = falling(random, 1000, 110);
     const s = ship(1000, 105);
     abductions.update(STEP, [], [a, b], s, 1);
@@ -204,7 +236,7 @@ describe('rescue', () => {
 
   it('sets the men down one at a time, each at least 5% of the screen width from any man on the ground, then they celebrate', () => {
     const random = seeded(8);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     let points = 0;
     abductions.points.connect((n) => (points += n));
     const caught = [0, 1, 2].map((i) => {
@@ -240,7 +272,7 @@ describe('rescue', () => {
 
   it('never sets a man down on top of a man a lander is coming for', () => {
     const random = seeded(12);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     const man = falling(random);
     man.catchOn(0);
     const cowering = new Man();
@@ -252,7 +284,7 @@ describe('rescue', () => {
 
   it('makes a man set down celebrate before he walks on', () => {
     const random = seeded(9);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     const man = falling(random);
     man.catchOn(0);
     run(abductions, [], [man], 3, random, ship(1000, GROUND_Y + tuning.ship.minHeight), () => man.state === 'walking');
@@ -265,7 +297,7 @@ describe('rescue', () => {
 
   it('drops every man on the cable when the ship is lost', () => {
     const random = seeded(10);
-    const abductions = new Abductions(random);
+    const abductions = new Abductions(random, { rests: false });
     const men = [falling(random), falling(random)];
     men.forEach((m, i) => m.catchOn(i));
     abductions.shipLost(men);

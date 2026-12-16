@@ -3,8 +3,8 @@
  * the purple panel, the chamfered frame round the play window, the raised
  * console ledge, and the radar with the plates either side.
  *
- * The radar shows the whole world, centred on the camera: the terrain, an icon
- * for each district, the title letters on the title screen, the men, the
+ * The radar shows the whole world, centred on the camera: the terrain, a small
+ * picture of each district, the title letters on the title screen, the men, the
  * invaders and the ship, and the brackets that mark the part on screen.
  */
 import type { BackdropView } from '../backdrop/BackdropView';
@@ -15,10 +15,7 @@ import type { Shell } from '../game/Shell';
 import { VH, VW, WORLD, type World, wrapX } from '../game/world';
 import { tuning } from '../tuning';
 import { glyphAt } from '../letters/text2d';
-import type { RadarIcon } from '../themes/themes';
 import { PLATE_W, RAD_H, RAD_W, RAD_X, RAD_Y, STAGE_H, STAGE_W, WS } from './layout';
-
-const ICON_COLOURS = ['#FFC21F', '#7CFF6B', '#FF86C4', '#5FE8FF', '#D6DBE6'];
 
 /** Draws a bevelled edge round a box, lit from above. */
 export function bevel(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, b: number): void {
@@ -34,74 +31,14 @@ export function bevel(c: CanvasRenderingContext2D, x: number, y: number, w: numb
   P([[x + w + b, y - b], [x + w + b, y + h + b], [x + w, y + h], [x + w, y]], '#7360A0');
 }
 
-function drawIcon(c: CanvasRenderingContext2D, k: RadarIcon, rx: number, ry: number): void {
-  switch (k) {
-    case 'house':
-      c.fillRect(rx - 6, ry - 8, 12, 8);
-      c.beginPath();
-      c.moveTo(rx - 8, ry - 8);
-      c.lineTo(rx, ry - 15);
-      c.lineTo(rx + 8, ry - 8);
-      c.fill();
-      break;
-    case 'cross':
-      c.fillRect(rx - 2, ry - 12, 4, 12);
-      c.fillRect(rx - 9, ry - 16, 18, 3);
-      c.fillRect(rx - 1.5, ry - 24, 3, 18);
-      break;
-    case 'spire':
-      c.beginPath();
-      c.moveTo(rx, ry - 22);
-      c.lineTo(rx + 4, ry - 2);
-      c.lineTo(rx - 4, ry - 2);
-      c.fill();
-      break;
-    case 'tee':
-      c.fillRect(rx - 1, ry - 20, 2, 20);
-      c.fillRect(rx - 8, ry - 21, 16, 2);
-      break;
-    case 'tree':
-      c.beginPath();
-      c.arc(rx, ry - 9, 6, 0, Math.PI * 2);
-      c.fill();
-      c.fillRect(rx - 1, ry - 4, 2, 4);
-      break;
-    case 'flat':
-      c.fillRect(rx - 10, ry - 9, 20, 9);
-      break;
-    case 'tower':
-      c.fillRect(rx - 3, ry - 20, 6, 20);
-      c.fillRect(rx - 10, ry - 6, 20, 6);
-      break;
-    case 'dish':
-      c.beginPath();
-      c.ellipse(rx, ry - 10, 7, 3, -0.5, Math.PI, 0);
-      c.fill();
-      c.fillRect(rx - 1, ry - 10, 2, 8);
-      break;
-    case 'tank':
-      c.fillRect(rx - 8, ry - 12, 7, 12);
-      c.fillRect(rx + 1, ry - 10, 7, 10);
-      break;
-    case 'dome':
-      c.beginPath();
-      c.arc(rx, ry - 2, 7, Math.PI, 0);
-      c.fill();
-      break;
-    case 'saucer':
-      c.beginPath();
-      c.ellipse(rx, ry - 5, 10, 3, -0.2, 0, Math.PI * 2);
-      c.fill();
-      break;
-  }
-}
-
 export class HudView {
   readonly #c: CanvasRenderingContext2D;
   readonly #panel: CanvasGradient;
   #pulseT = 1;
   /** The radar's red flash when the ship is lost, counting down. */
   #lostFlash = 0;
+  /** The clock for the flashing rings round abducting landers. */
+  #ringT = 0;
 
   constructor(ctx: CanvasRenderingContext2D, private readonly world: World, private readonly play: Play, private readonly shell: Shell, private readonly backdrop: BackdropView) {
     this.#c = ctx;
@@ -168,6 +105,7 @@ export class HudView {
   }
 
   #radar(realDt: number): void {
+    this.#ringT += realDt;
     const c = this.#c, look = this.backdrop.look, play = this.play, mode = this.shell.mode, camX = this.world.camX;
     const sx = (x: number): number => this.radarX(x);
     const sy = (y: number): number => RAD_Y + RAD_H / 2 - (y / VH) * RAD_H;
@@ -193,11 +131,14 @@ export class HudView {
     c.strokeStyle = look.radar;
     c.lineWidth = 1.2;
     c.stroke();
-    look.icons.forEach((icon, d) => {
-      c.fillStyle = ICON_COLOURS[d] ?? '#FFFFFF';
-      c.globalAlpha = 0.75;
-      drawIcon(c, icon, sx((d + 0.5) * VW), RAD_Y + RAD_H - 8);
-      c.globalAlpha = 1;
+    // A small picture of each district along the foot, the same as on the main screen.
+    this.backdrop.districtPictures().forEach((pic, d) => {
+      const w = pic.canvas.width / 2, h = pic.canvas.height / 2;
+      const left = sx((d + 0.5) * VW) - pic.footX / 2, top = RAD_Y + RAD_H - 4 - pic.footY / 2;
+      // The world wraps round, so a picture crossing one edge of the radar shows its other part at the far edge.
+      for (const shift of [-RAD_W, 0, RAD_W]) {
+        if (left + shift < RAD_X + RAD_W && left + shift + w > RAD_X) c.drawImage(pic.canvas, left + shift, top, w, h);
+      }
     });
     // On the title screen the radar shows the game's name, fixed in place. It does not scroll with the world.
     if (mode === 'home' || mode === 'splash') for (const t of this.shell.title) glyphAt(c, t.ch, RAD_X + (t.x / WORLD) * RAD_W, RAD_Y + (RAD_H - 26) / 2, 26);
@@ -211,8 +152,21 @@ export class HudView {
     }
     c.fillStyle = '#7CFF6B';
     for (const l of play.landers) if (l.alive && !l.mutant) c.fillRect(sx(l.hitX) - 2, sy(l.y) - 2, 4, 4);
+    // A flashing ring round each lander taking a man, to draw the eye.
+    const r = tuning.radar, flash = (this.#ringT * r.ringFlash) % 1;
+    c.strokeStyle = '#FFFFFF';
+    c.lineWidth = 1.5;
+    c.globalAlpha = 1 - flash;
+    for (const l of play.landers) {
+      if (!l.alive || l.mode === 'flying') continue;
+      c.beginPath();
+      c.arc(sx(l.hitX), sy(l.y), r.ringSize + flash * r.ringPulse, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
     c.fillStyle = '#B45CFF';
     for (const l of play.landers) if (l.alive && l.mutant) c.fillRect(sx(l.hitX) - 2, sy(l.y) - 2, 4, 4);
+    c.fillStyle = '#FF3A3A';
     for (const e of play.eggs) if (e.alive) c.fillRect(sx(e.x) - 3, sy(e.y) - 3, 6, 6);
     c.fillStyle = '#FF6A9A';
     for (const d of play.swarm.darts) if (d.alive) c.fillRect(sx(d.x) - 1.5, sy(d.y) - 1.5, 3, 3);
