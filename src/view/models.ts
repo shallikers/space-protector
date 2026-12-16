@@ -85,18 +85,27 @@ export function makeShip(): ShipModel {
 export interface LanderModel {
   root: THREE.Group;
   claws: THREE.Group[];
+  /** Its own materials, so a mutant can take on its colours: the bright body and tips, the dark ring and legs, and the dome. */
+  bright: THREE.MeshStandardMaterial;
+  dark: THREE.MeshStandardMaterial;
+  dome: THREE.MeshStandardMaterial;
 }
+
+/** A lander's colours, and a mutant's: the bright body and tips, the dark ring and legs. */
+export const LANDER_COLOURS = { bright: 0x7cff6b, dark: 0x2e7a3a } as const;
+export const MUTANT_COLOURS = { bright: 0xb45cff, dark: 0xd81e4a } as const;
 
 export function makeLander(): LanderModel {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), mat(0x7cff6b));
+  const bright = mat(LANDER_COLOURS.bright), dark = mat(LANDER_COLOURS.dark), domeMat = mat(0xfff1d6, { emissive: 0x333333 });
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), bright);
   body.scale.set(1.3, 0.62, 1.3);
   g.add(body);
-  const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), mat(0xfff1d6, { emissive: 0x333333 }));
+  const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), domeMat);
   dome.position.y = 0.38;
   dome.scale.set(1, 0.7, 1);
   g.add(dome);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.1, 4, 10), mat(0x2e7a3a));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.1, 4, 10), dark);
   ring.rotation.x = Math.PI / 2;
   g.add(ring);
   const claws: THREE.Group[] = [];
@@ -104,9 +113,9 @@ export function makeLander(): LanderModel {
     const arm = new THREE.Group();
     arm.rotation.y = (i * Math.PI * 2) / 3;
     const hinge = new THREE.Group();
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.09), mat(0x2e7a3a));
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.09), dark);
     leg.position.set(0.5, -0.45, 0);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), mat(0x7cff6b));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), bright);
     tip.position.set(0.5, -0.92, 0);
     tip.rotation.x = Math.PI;
     hinge.add(leg, tip);
@@ -114,7 +123,7 @@ export function makeLander(): LanderModel {
     g.add(arm);
     claws.push(hinge);
   }
-  return { root: g, claws };
+  return { root: g, claws, bright, dark, dome: domeMat };
 }
 
 export interface EggModel {

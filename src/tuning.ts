@@ -211,6 +211,30 @@ export const tuning = {
     celebrateTime: 1.4,
   },
 
+  mutants: {
+    score: 150,
+    /** Its speed along the world, well above the ship's cruise, and how fast it can climb or dive. */
+    speed: 600,
+    climb: 380,
+    /**
+     * It moves erratically: every so often (at least jinkMin seconds, plus up to jinkExtra)
+     * it jinks to a new height up to jinkHeight above or below the ship, and its speed
+     * jumps by up to surge either way. Within lungeRange of the ship it lunges at it, level.
+     */
+    jinkMin: 0.2,
+    jinkExtra: 0.5,
+    jinkHeight: 80,
+    surge: 0.25,
+    lungeRange: 160,
+    /** Its look: how fast it spins, how fast its dome flashes, and how fast and far its legs swing. */
+    spin: 4.5,
+    flashRate: 14,
+    legRate: 9,
+    legSwing: 0.45,
+    /** It turns to chase the ship only once it is this far past it, so it overshoots and comes back. */
+    turnGap: 120,
+  },
+
   abduction: {
     /** How many men can be taken at once: this many at first, one more each biome, up to the most. */
     startLimit: 2,

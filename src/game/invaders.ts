@@ -56,6 +56,8 @@ export class Lander implements Target {
   mode: 'flying' | 'descending' | 'rising' = 'flying';
   /** The man it is abducting. */
   prey: Man | null = null;
+  /** True once it has escaped with a man and eaten him. A mutant hunts the ship instead. */
+  mutant = false;
 
   get hitX(): number {
     return this.xd;
@@ -70,8 +72,52 @@ export class Lander implements Target {
     for (let i = 0; i < 4; i++) this.knots[i] = Lander.height(random);
     this.leg = Lander.legLength(random);
     this.along = random() * this.leg;
-    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0, mode: 'flying', prey: null });
+    Object.assign(this, { ox: 0, oy: 0, pvx: 0, pvy: 0, mode: 'flying', prey: null, mutant: false });
     this.#place();
+  }
+
+  /** Turns it into a mutant, hunting from where it is. */
+  mutate(): void {
+    this.mutant = true;
+    this.jinkIn = 0;
+    this.mode = 'flying';
+    this.prey = null;
+    this.x = this.xd;
+  }
+
+  /** A mutant's current jink: its height above or below the ship, its speed, and the time to the next one. */
+  jinkY = 0;
+  jinkSpeed = 0;
+  jinkIn = 0;
+
+  /**
+   * A mutant's move: fast and erratic, always heading for the ship to ram it.
+   * Every so often it jinks to a new height around the ship's and its speed
+   * jumps. Close to the ship it lunges at it, level. With no ship to chase,
+   * it carries on the way it was going.
+   */
+  hunt(dt: number, ship: { x: number; y: number; alive: boolean } | null, random: Random): void {
+    const m = tuning.mutants, l = tuning.landers;
+    this.t += dt;
+    this.jinkIn -= dt;
+    if (this.jinkIn <= 0) {
+      this.jinkIn = m.jinkMin + random() * m.jinkExtra;
+      this.jinkY = (random() * 2 - 1) * m.jinkHeight;
+      this.jinkSpeed = m.speed * (1 + (random() * 2 - 1) * m.surge);
+    }
+    const dir = this.vx < 0 ? -1 : 1;
+    if (ship?.alive) {
+      const dx = rel(ship.x, this.xd);
+      const heading = Math.abs(dx) > m.turnGap ? Math.sign(dx) : dir;
+      this.vx = heading * this.jinkSpeed;
+      const aim = ship.y + (Math.abs(dx) < m.lungeRange ? 0 : this.jinkY);
+      this.y += Math.max(-m.climb * dt, Math.min(m.climb * dt, aim - this.y));
+    } else {
+      this.vx = dir * this.jinkSpeed;
+    }
+    this.x = wrapX(this.x + this.vx * dt);
+    this.xd = this.x;
+    this.y = Math.max(GROUND_Y + l.minHeight, Math.min(VH / 2 - l.topGap, this.y));
   }
 
   /** Back to flying its path from where it is now, after an abduction. */
@@ -152,8 +198,8 @@ interface Obstacle {
  */
 export function steerLanders(landers: readonly Lander[], others: ReadonlyArray<readonly Obstacle[]>, dt: number, random: Random): void {
   for (const a of landers) {
-    // An abducting lander moves in a straight line, so the flock does not steer it.
-    if (!a.alive || a.mode !== 'flying') continue;
+    // An abducting lander moves in a straight line, and a mutant hunts the ship, so the flock steers neither.
+    if (!a.alive || a.mode !== 'flying' || a.mutant) continue;
     push.x = 0;
     push.y = 0;
     for (const o of landers) pushAway(a, o);
