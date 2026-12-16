@@ -121,6 +121,8 @@ test('a short game: start, fly, fire, smart bomb, then home', async ({ page }) =
 });
 
 test('a missile hits the ship and an invader rams it: the next ship flies in, and after the last comes GAME OVER', async ({ page }) => {
+  // A long test: it loses four ships and waits out GAME OVER, so it gets more time on a slow test machine.
+  test.slow();
   const errors = await open(page, '?test');
   await page.keyboard.press('KeyX');
   await waitForMode(page, 'home');
