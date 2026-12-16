@@ -8,3 +8,13 @@
 export function isTestMode(query: string, devServer: boolean): boolean {
   return devServer || new URLSearchParams(query).has('test');
 }
+
+/**
+ * The browser tests' hooks, such as ramming the ship, can change the game, so
+ * they need more than test mode. They exist only on the dev server and in the
+ * light gate's own build, and even there only with `?test` in the address.
+ * The published game is built without them.
+ */
+export function testHooksAllowed(query: string, devServer: boolean, buildMode: string): boolean {
+  return new URLSearchParams(query).has('test') && (devServer || buildMode === 'lightgate');
+}

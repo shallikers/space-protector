@@ -171,6 +171,43 @@ export const tuning = {
 
   smartBombs: 3,
 
+  danger: {
+    /** The ship's hit box, an oval this long and this tall either side of its centre. */
+    shipHalfLength: 30,
+    shipHalfHeight: 11,
+    /** How far each kind of invader reaches out to touch the ship. */
+    reachLander: 16,
+    reachEgg: 20,
+    reachDart: 6,
+    /** When the ship is lost, time slows to this share for this long, in real seconds. */
+    slowMotion: 0.3,
+    slowTime: 1,
+    /** The wait after the ship is lost before the next one flies in, or GAME OVER shows. */
+    nextShipDelay: 2.6,
+    /** The shield after the fly-in, so the player is never killed on arrival. Its glow fades over this time. */
+    shieldTime: 2,
+    /** How long the radar flashes when the ship is lost, and how fast it strobes. */
+    radarFlash: 1,
+    radarStrobe: 40,
+    /** The ship's parts flying apart: how long they last, how fast they fly and spin, and how hard they fall. */
+    wreckLife: 1.6,
+    wreckSpeed: 16,
+    wreckSpin: 14,
+    wreckGravity: 1.6,
+    /** The same for the small ship on the console. */
+    consoleWreckLife: 1.4,
+    consoleWreckSpeed: 5,
+    /** How long a won ship or smart bomb takes to fly into place on the console. */
+    consoleFlyTime: 0.9,
+    /** How strongly the shield glows: its fill and its edges. */
+    shieldFill: 0.22,
+    shieldEdge: 0.55,
+    /** GAME OVER: the pause before the first letter, the gap between letters, and each letter's flight. */
+    overStart: 0.4,
+    overStagger: 0.12,
+    overFlight: 1.1,
+  },
+
   bomb: {
     /** How long the dynamite flies before it goes off, and the slow motion while it flies. */
     throwTime: 0.75,
@@ -207,6 +244,12 @@ export const tuning = {
 
   game: {
     ships: 3,
+    /** One more ship and one more smart bomb each time the biome changes, up to these. */
+    maxShips: 6,
+    maxBombs: 6,
+    /** GAME OVER shows for this long. A key ends it early, once the letters have built. */
+    gameOverTime: 6,
+    gameOverSkip: 2.6,
     /** The high score to beat before anyone has played. */
     startingHigh: 50000,
     /** The backdrop theme moves along the line-up every this many levels. */

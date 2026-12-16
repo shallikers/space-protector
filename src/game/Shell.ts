@@ -8,6 +8,8 @@
  *   shows a different theme.
  * - Play: a new game starts in Green Valley. The theme moves along the line-up
  *   every three levels.
+ * - Game over: after the last ship, GAME OVER builds itself out of the 3D
+ *   letters while the invaders fly on, then the title screen returns.
  *
  * The nextTheme action (T, or a tap away from the menu) steps to the next theme,
  * on the title screen or in play.
@@ -24,7 +26,7 @@ import { FLIGHT_MODEL_LABELS } from './settings';
 import { KEY_LAYOUT_LABELS } from '../input/keyLayouts';
 import { PF, rel, VH, VW, WORLD, type World, wrapX } from './world';
 
-export type ShellMode = 'splash' | 'home' | 'play';
+export type ShellMode = 'splash' | 'home' | 'play' | 'over';
 
 /** A title letter, standing at its place across the world. */
 export interface TitleLetter {
@@ -123,6 +125,12 @@ export class Shell {
       if (theme !== themeForLevel(level - 1, per) && theme !== this.theme) this.setTheme(theme);
       this.message = { text: `LEVEL ${pad(level, 2)}`, sub: `HIGH ${pad(play.score.high, 6)}`, time: tuning.shell.levelMessage };
     });
+    play.gameOver.connect(() => {
+      this.mode = 'over';
+      this.t = 0;
+      this.message = null;
+      this.#saveHigh();
+    });
     // The splash screen starts with the title screen's field, but no title letters.
     play.toHome();
   }
@@ -182,6 +190,9 @@ export class Shell {
       if (this.t > s.splashTime || frame.anyPressed) this.goHome();
     } else if (this.mode === 'home') {
       this.#updateHome(realDt, frame);
+    } else if (this.mode === 'over') {
+      const g = tuning.game;
+      if (this.t > g.gameOverTime || frame.pressed('home') || (this.t > g.gameOverSkip && frame.anyPressed)) this.goHome();
     } else {
       if (frame.pressed('home')) {
         this.#saveHigh();

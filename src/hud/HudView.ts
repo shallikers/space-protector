@@ -13,6 +13,7 @@ import { PINF } from '../backdrop/BackdropView';
 import type { Play } from '../game/Play';
 import type { Shell } from '../game/Shell';
 import { VH, VW, WORLD, type World, wrapX } from '../game/world';
+import { tuning } from '../tuning';
 import { glyphAt } from '../letters/text2d';
 import type { RadarIcon } from '../themes/themes';
 import { PLATE_W, RAD_H, RAD_W, RAD_X, RAD_Y, STAGE_H, STAGE_W, WS } from './layout';
@@ -99,6 +100,8 @@ export class HudView {
   readonly #c: CanvasRenderingContext2D;
   readonly #panel: CanvasGradient;
   #pulseT = 1;
+  /** The radar's red flash when the ship is lost, counting down. */
+  #lostFlash = 0;
 
   constructor(ctx: CanvasRenderingContext2D, private readonly world: World, private readonly play: Play, private readonly shell: Shell, private readonly backdrop: BackdropView) {
     this.#c = ctx;
@@ -108,6 +111,9 @@ export class HudView {
     this.#panel = g;
     play.bomb.detonated.connect(() => {
       this.#pulseT = 0;
+    });
+    play.shipLost.connect(() => {
+      this.#lostFlash = tuning.danger.radarFlash;
     });
   }
 
@@ -203,7 +209,7 @@ export class HudView {
     for (const e of play.eggs) if (e.alive) c.fillRect(sx(e.x) - 3, sy(e.y) - 3, 6, 6);
     c.fillStyle = '#FF6A9A';
     for (const d of play.swarm.darts) if (d.alive) c.fillRect(sx(d.x) - 1.5, sy(d.y) - 1.5, 3, 3);
-    if (mode === 'play') {
+    if (mode === 'play' && play.ship.alive) {
       c.fillStyle = '#FFFFFF';
       c.fillRect(sx(play.ship.x) - 3, sy(play.ship.y) - 3, 6, 6);
     }
@@ -225,6 +231,13 @@ export class HudView {
       c.beginPath();
       c.ellipse(RAD_X + RAD_W / 2, RAD_Y + RAD_H / 2, r, r * 0.3, 0, 0, Math.PI * 2);
       c.stroke();
+    }
+    if (this.#lostFlash > 0) {
+      // A red flash that strobes as it fades.
+      this.#lostFlash = Math.max(0, this.#lostFlash - realDt);
+      const k = this.#lostFlash / tuning.danger.radarFlash;
+      c.fillStyle = `rgba(255,60,60,${(0.15 + 0.35 * (Math.sin(this.#lostFlash * tuning.danger.radarStrobe) > 0 ? 1 : 0.3)) * k})`;
+      c.fillRect(RAD_X, RAD_Y, RAD_W, RAD_H);
     }
     c.restore();
   }

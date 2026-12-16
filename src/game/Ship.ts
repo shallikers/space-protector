@@ -59,6 +59,10 @@ export class Ship {
   /** How far the ship is banked, in radians, including the extra bank mid-turn. */
   bank = 0;
   thrusting = false;
+  /** False from the moment the ship is lost until the next one flies in. */
+  alive = true;
+  /** How long the shield has left. Nothing can hurt the ship while it lasts. */
+  shield = 0;
   /** How long the fly-in at the start of a game has left. */
   flyIn = 0;
   /** How long the jet flame is, for the view. */
@@ -80,6 +84,20 @@ export class Ship {
     this.speed = flightModel === 'planetoid' ? s.cruise : 0;
     this.facing = 1;
     this.yaw = 0;
+    this.turnT = 1;
+    this.bank = 0;
+    this.#climbBank = 0;
+    this.alive = true;
+  }
+
+  /** The next ship, after one is lost: it flies in where the last one was, facing the same way. */
+  respawn(): void {
+    const s = tuning.ship;
+    this.alive = true;
+    this.y = s.startY;
+    this.vy = 0;
+    this.speed = this.#flightModel === 'planetoid' ? s.cruise : 0;
+    this.yaw = this.facing > 0 ? 0 : Math.PI;
     this.turnT = 1;
     this.bank = 0;
     this.#climbBank = 0;
@@ -134,10 +152,12 @@ export class Ship {
   /** Starts the fly-in: the ship comes in fast, then the player takes over. */
   startFlyIn(): void {
     this.flyIn = tuning.ship.flyInTime;
+    this.shield = tuning.ship.flyInTime + tuning.danger.shieldTime;
   }
 
   /** Counts down the fly-in, holding the ship's speed high while it lasts. Returns true while it runs. */
   updateFlyIn(realDt: number): boolean {
+    this.shield = Math.max(0, this.shield - realDt);
     if (this.flyIn <= 0) return false;
     const s = tuning.ship;
     this.flyIn -= realDt;

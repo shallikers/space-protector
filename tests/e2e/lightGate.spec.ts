@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 interface Snapshot {
-  mode: 'splash' | 'home' | 'play';
+  mode: 'splash' | 'home' | 'play' | 'over';
   menu: number;
   menuItems: string[];
   theme: string;
@@ -16,11 +16,14 @@ interface Snapshot {
   cameraX: number;
   worldWidth: number;
   landersAlive: number;
+  ships: number;
+  bombs: number;
+  shipAlive: boolean;
   frames: number;
   stageScale: number;
 }
 
-type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot } };
+type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; extra?: () => void } };
 
 /** The title menu's items, in design pixels: the first sits at y 378, then every 40. */
 const MENU_ITEM = (i: number): { x: number; y: number } => ({ x: 640, y: 390 + i * 40 });
@@ -37,8 +40,8 @@ function snapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => (window as TestWindow).spaceProtector!.snapshot());
 }
 
-async function waitForMode(page: Page, mode: Snapshot['mode']): Promise<void> {
-  await expect.poll(async () => (await snapshot(page)).mode, { timeout: 8000 }).toBe(mode);
+async function waitForMode(page: Page, mode: Snapshot['mode'], timeout = 8000): Promise<void> {
+  await expect.poll(async () => (await snapshot(page)).mode, { timeout }).toBe(mode);
 }
 
 /** Turns a point on the 1280 by 720 design stage into a point on the page. */
@@ -105,6 +108,40 @@ test('a short game: start, fly, fire, smart bomb, then home', async ({ page }) =
 
   await page.keyboard.press('Escape');
   await waitForMode(page, 'home');
+  expect(errors).toEqual([]);
+});
+
+test('an invader rams the ship: the next ship flies in, and after the last comes GAME OVER', async ({ page }) => {
+  const errors = await open(page, '?test');
+  await page.keyboard.press('KeyX');
+  await waitForMode(page, 'home');
+  await page.keyboard.press('Enter');
+  await waitForMode(page, 'play');
+  expect((await snapshot(page)).ships).toBe(3);
+
+  const ram = (): Promise<void> => page.evaluate(() => (window as TestWindow).spaceProtector?.ram?.());
+  await ram();
+  const lost = await snapshot(page);
+  expect(lost.shipAlive).toBe(false);
+  expect(lost.ships).toBe(2);
+  await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 15000 }).toBe(true);
+
+  // A new biome's extra ship, then lose them all.
+  await page.evaluate(() => (window as TestWindow).spaceProtector?.extra?.());
+  expect((await snapshot(page)).ships).toBe(3);
+  for (let i = 0; i < 3; i++) {
+    await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 15000 }).toBe(true);
+    await ram();
+  }
+  await waitForMode(page, 'over');
+  // GAME OVER shows for a set time in game time, which runs slower than real time on a slow test machine.
+  await waitForMode(page, 'home', 20000);
+  expect(errors).toEqual([]);
+});
+
+test('the published game has no test hooks', async ({ page }) => {
+  const errors = await open(page);
+  expect(await page.evaluate(() => typeof (window as TestWindow).spaceProtector?.ram)).toBe('undefined');
   expect(errors).toEqual([]);
 });
 

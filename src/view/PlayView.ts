@@ -13,6 +13,7 @@ import { GROUND_Y, rel, VH, VW, type World } from '../game/world';
 import { morseOn } from '../game/invaders';
 import { tuning } from '../tuning';
 import { glowMat } from './materials';
+import { Wreck } from './Wreck';
 import {
   type DartModel,
   type DynamiteModel,
@@ -31,6 +32,20 @@ import {
   makeShip,
 } from './models';
 
+/** The letters of GAME OVER, with a gap between the words. */
+const GAME_OVER = 'GAME OVER';
+const OVER_SPACING = 106;
+const OVER_Y = 40;
+
+interface OverLetter {
+  mesh: THREE.Mesh;
+  /** Where it sits once built, across the view. */
+  x: number;
+  /** Where it flies in from, and its tumble on the way. */
+  from: THREE.Vector3;
+  spin: THREE.Vector3;
+}
+
 interface BeamModel {
   group: THREE.Group;
   core: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -48,6 +63,12 @@ export class PlayView {
   readonly #bomb: DynamiteModel;
   readonly #flash: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   #flashT = 0;
+  readonly #wreck: Wreck;
+  readonly #wreckAt = { x: 0, y: 0 };
+  readonly #shield: THREE.Group;
+  readonly #shieldFill: THREE.MeshBasicMaterial;
+  readonly #shieldEdge: THREE.MeshBasicMaterial;
+  readonly #over: OverLetter[];
   #menColours: readonly [number, number] | null = null;
 
   constructor(scene: THREE.Scene, private readonly play: Play, private readonly shell: Shell, private readonly world: World) {
@@ -89,6 +110,43 @@ export class PlayView {
     play.bomb.detonated.connect(() => {
       this.#flashT = tuning.bomb.flash;
     });
+
+    // The wreck: the ship's own parts, flying apart when it is lost.
+    this.#wreck = new Wreck(this.ship, tuning.danger.wreckLife, tuning.danger.wreckSpeed);
+    this.#wreck.root.scale.setScalar(tuning.ship.scale);
+    scene.add(this.#wreck.root);
+    play.shipLost.connect(({ x, y }) => {
+      this.#wreckAt.x = x;
+      this.#wreckAt.y = y;
+      this.#wreck.start(play.ship.yaw, play.ship.bank);
+    });
+
+    // The shield: a low-poly bubble round the ship that glows, then fades and flickers out.
+    this.#shieldFill = glowMat(0x5fe8ff);
+    this.#shieldEdge = new THREE.MeshBasicMaterial({ color: 0xbff6ff, wireframe: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const bubble = new THREE.IcosahedronGeometry(1, 1);
+    this.#shield = new THREE.Group();
+    this.#shield.add(new THREE.Mesh(bubble, this.#shieldFill), new THREE.Mesh(bubble, this.#shieldEdge));
+    this.#shield.scale.set(2.3, 1.05, 1.1);
+    this.#shield.position.x = 0.3;
+    this.ship.root.add(this.#shield);
+
+    // GAME OVER: each letter flies in from somewhere off to the side, tumbling, and settles into place.
+    const letters = [...GAME_OVER];
+    this.#over = letters.flatMap((ch, i) => {
+      if (ch === ' ') return [];
+      const mesh = new THREE.Mesh(glyphGeometry(ch) ?? undefined, [face, side]);
+      mesh.scale.set(88, 106, 70);
+      mesh.visible = false;
+      scene.add(mesh);
+      const side1 = Math.random() < 0.5 ? -1 : 1;
+      return [{
+        mesh,
+        x: (i - (letters.length - 1) / 2) * OVER_SPACING,
+        from: new THREE.Vector3(side1 * (VW * 0.4 + Math.random() * VW * 0.3), (Math.random() - 0.5) * VH * 1.4, 200 + Math.random() * 300),
+        spin: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8),
+      }];
+    });
   }
 
   /** Recolours the men for a theme. */
@@ -110,7 +168,12 @@ export class PlayView {
     const playing = shell.mode === 'play';
 
     const ship = play.ship, sm = this.ship;
-    sm.root.visible = playing;
+    sm.root.visible = playing && ship.alive;
+    this.#updateShield(ship.shield, now);
+    if (shell.mode === 'home' || shell.mode === 'splash') this.#wreck.stop();
+    this.#wreck.update(realDt * world.timeScale);
+    if (this.#wreck.active) this.#wreck.root.position.set(rel(this.#wreckAt.x, camX), this.#wreckAt.y, 50);
+    this.#updateGameOver();
     place(sm.root, ship.x, ship.y, 50);
     sm.root.rotation.set(0, ship.yaw, 0);
     sm.inner.rotation.set(ship.bank, 0, 0);
@@ -189,5 +252,34 @@ export class PlayView {
 
     this.#flashT = Math.max(0, this.#flashT - realDt);
     this.#flash.material.opacity = Math.min(0.7, this.#flashT * 1.6);
+  }
+
+  /** Full while the ship flies in, then fading over the shield's last seconds, flickering as it goes. */
+  #updateShield(shield: number, now: number): void {
+    const fade = Math.min(1, shield / tuning.danger.shieldTime);
+    this.#shield.visible = fade > 0;
+    if (fade <= 0) return;
+    const flicker = fade < 0.4 && Math.sin(now * 0.045) < 0 ? 0.35 : 1;
+    this.#shieldFill.opacity = tuning.danger.shieldFill * fade * flicker;
+    this.#shieldEdge.opacity = tuning.danger.shieldEdge * fade * flicker;
+    this.#shield.rotation.set(now * 0.0007, now * 0.0011, 0);
+  }
+
+  /** The GAME OVER letters build themselves, one after another, then bob gently. */
+  #updateGameOver(): void {
+    const shell = this.shell, show = shell.mode === 'over';
+    this.#over.forEach((l, i) => {
+      l.mesh.visible = show;
+      if (!show) return;
+      const d = tuning.danger;
+      const u = Math.max(0, Math.min(1, (shell.t - d.overStart - i * d.overStagger) / d.overFlight));
+      // An ease that overshoots a little, then settles.
+      const e = u === 0 ? 0 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
+      const bob = Math.sin(shell.t * 1.4 + i * 0.6) * 6 * u;
+      l.mesh.position.set(l.from.x + (l.x - l.from.x) * e, l.from.y + (OVER_Y - l.from.y) * e + bob, l.from.z + (120 - l.from.z) * e);
+      const k = 1 - Math.min(1, e);
+      l.mesh.rotation.set(l.spin.x * k, l.spin.y * k + Math.sin(shell.t * 0.9 + i) * 0.15 * u, l.spin.z * k);
+      l.mesh.visible = u > 0;
+    });
   }
 }

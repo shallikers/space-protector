@@ -8,7 +8,8 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+    // The light gate's own build, which has the test hooks. The published build never does.
+    command: 'npx tsc --noEmit && npx vite build --mode lightgate && npm run preview -- --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: false,
   },
