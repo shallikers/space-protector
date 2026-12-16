@@ -21,6 +21,7 @@ import {
   type EggModel,
   type LanderModel,
   type ManModel,
+  type MissileModel,
   type ShipModel,
   glyphGeometry,
   goldFace,
@@ -30,6 +31,7 @@ import {
   makeEgg,
   makeLander,
   makeMan,
+  makeMissile,
   makeShip,
   CHUTE_HEIGHT,
 } from './models';
@@ -61,6 +63,7 @@ export class PlayView {
   readonly #eggs: EggModel[];
   readonly #darts: DartModel[];
   readonly #men: ManModel[];
+  readonly #missiles: MissileModel[];
   readonly #title: THREE.Mesh[];
   readonly #beams: BeamModel[];
   readonly #bomb: DynamiteModel;
@@ -88,6 +91,7 @@ export class PlayView {
     this.#eggs = play.eggs.map(() => add(makeEgg(), tuning.eggs.scale));
     this.#darts = play.swarm.darts.map(() => add(makeDart(), tuning.darts.scale));
     this.#men = play.men.map(() => add(makeMan(), tuning.men.scale));
+    this.#missiles = play.missiles.missiles.map(() => add(makeMissile(), tuning.missiles.scale));
     const face = goldFace(), side = goldSide();
     this.#title = shell.title.map((letter) => {
       const m = new THREE.Mesh(glyphGeometry(letter.ch) ?? undefined, [face, side]);
@@ -211,6 +215,15 @@ export class PlayView {
       place(m.root, d.x, d.y, DEPTH.dart(i));
       m.root.rotation.z = Math.atan2(d.vy, d.vx);
       m.jet.scale.set(0.4 + d.push * 1.8 + Math.random() * 0.2, 1, 1);
+    });
+    play.missiles.missiles.forEach((ms, i) => {
+      const m = this.#missiles[i];
+      if (!m) return;
+      m.root.visible = ms.alive;
+      if (!ms.alive) return;
+      place(m.root, ms.x, ms.y, DEPTH.missile(i));
+      m.root.rotation.z = Math.atan2(ms.vy, ms.vx);
+      m.jet.scale.set(1, 0.6 + ms.burst * 1.8 + Math.random() * 0.25, 1);
     });
     play.men.forEach((man, i) => {
       const m = this.#men[i];

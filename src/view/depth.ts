@@ -8,15 +8,17 @@
  * with its wings, flame and shield as it turns.
  *
  * The camera sees depths from -1500 to 2500. From the back:
- *   title letters, darts, eggs, men, landers, ship, beams, explosions, the
- *   dynamite in flight, GAME OVER, and the smart bomb's flash.
+ *   title letters, darts, missiles, eggs, men, landers, ship, beams,
+ *   explosions, the dynamite in flight, GAME OVER, and the smart bomb's flash.
  */
 export const DEPTH = {
   title: -1495,
   /** A dart is about 10 deep. */
   dart: (i: number): number => -1440 + i * 11,
+  /** A missile is about 4 deep. */
+  missile: (i: number): number => -778 + i * 4,
   /** An egg is about 36 deep. */
-  egg: (i: number): number => -570 + i * 40,
+  egg: (i: number): number => -565 + i * 40,
   /** A man's parachute is up to 48 deep as it crumples. */
   man: (i: number): number => -440 + i * 50,
   /** A lander's ring is 40 deep. */

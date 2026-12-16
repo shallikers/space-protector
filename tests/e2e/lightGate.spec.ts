@@ -16,6 +16,7 @@ interface Snapshot {
   cameraX: number;
   worldWidth: number;
   landersAlive: number;
+  missilesInFlight: number;
   ships: number;
   bombs: number;
   shipAlive: boolean;
@@ -24,7 +25,7 @@ interface Snapshot {
   stageScale: number;
 }
 
-type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; extra?: () => void } };
+type TestWindow = Window & { spaceProtector?: { ready: boolean; snapshot: () => Snapshot; ram?: () => void; missile?: () => void; extra?: () => void } };
 
 /** The title menu's items, in design pixels: the first sits at y 378, then every 40. */
 const MENU_ITEM = (i: number): { x: number; y: number } => ({ x: 640, y: 390 + i * 40 });
@@ -115,7 +116,9 @@ test('a short game: start, fly, fire, smart bomb, then home', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('an invader rams the ship: the next ship flies in, and after the last comes GAME OVER', async ({ page }) => {
+test('a missile hits the ship and an invader rams it: the next ship flies in, and after the last comes GAME OVER', async ({ page }) => {
+  // A long test: it loses four ships and waits out GAME OVER, so it gets more time on a slow test machine.
+  test.slow();
   const errors = await open(page, '?test');
   await page.keyboard.press('KeyX');
   await waitForMode(page, 'home');
@@ -123,17 +126,24 @@ test('an invader rams the ship: the next ship flies in, and after the last comes
   await waitForMode(page, 'play');
   expect((await snapshot(page)).ships).toBe(3);
 
+  // A missile flies into the ship and costs a life.
+  await page.evaluate(() => (window as TestWindow).spaceProtector?.missile?.());
+  expect((await snapshot(page)).missilesInFlight).toBeGreaterThan(0);
+  await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 3000 }).toBe(false);
+  expect((await snapshot(page)).ships).toBe(2);
+  await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 15000 }).toBe(true);
+
   const ram = (): Promise<void> => page.evaluate(() => (window as TestWindow).spaceProtector?.ram?.());
   await ram();
   const lost = await snapshot(page);
   expect(lost.shipAlive).toBe(false);
-  expect(lost.ships).toBe(2);
+  expect(lost.ships).toBe(1);
   await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 15000 }).toBe(true);
 
   // A new biome's extra ship, then lose them all.
   await page.evaluate(() => (window as TestWindow).spaceProtector?.extra?.());
-  expect((await snapshot(page)).ships).toBe(3);
-  for (let i = 0; i < 3; i++) {
+  expect((await snapshot(page)).ships).toBe(2);
+  for (let i = 0; i < 2; i++) {
     await expect.poll(async () => (await snapshot(page)).shipAlive, { timeout: 15000 }).toBe(true);
     await ram();
   }

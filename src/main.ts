@@ -13,10 +13,10 @@ game.start();
 
 // A testing aid: browser tests wait for `ready`, and read the game's state through `snapshot`.
 // For the browser tests only: `ram` puts a lander on the ship, so a test can see a ship lost,
-// and `extra` gives one more ship and smart bomb, as a new biome does. The published game has neither.
+// `missile` launches a missile at the ship, and `extra` gives one more ship and smart bomb, as a new biome does. The published game has neither.
 const testMode = testHooksAllowed(window.location.search, import.meta.env.DEV, import.meta.env.MODE);
-(window as Window & { spaceProtector?: { ready: boolean; snapshot: () => GameSnapshot; ram?: () => void; extra?: () => void } }).spaceProtector = {
+(window as Window & { spaceProtector?: { ready: boolean; snapshot: () => GameSnapshot; ram?: () => void; missile?: () => void; extra?: () => void } }).spaceProtector = {
   ready: true,
   snapshot: () => game.snapshot(),
-  ...(testMode ? { ram: () => game.testRam(), extra: () => game.testExtra() } : {}),
+  ...(testMode ? { ram: () => game.testRam(), missile: () => game.testMissile(), extra: () => game.testExtra() } : {}),
 };

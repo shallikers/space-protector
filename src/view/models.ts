@@ -154,6 +154,30 @@ export function makeDart(): DartModel {
   return { root: g, jet };
 }
 
+export interface MissileModel {
+  root: THREE.Group;
+  /** The rocket's flame: it grows when the missile fires harder near the ship. */
+  jet: THREE.Mesh;
+}
+
+/** A little missile pointing along +x: a red body, a white nose, and a glowing jet. */
+export function makeMissile(): MissileModel {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 5), mat(0xe8402a, { emissive: 0x401008 }));
+  body.rotation.z = Math.PI / 2;
+  g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.3, 5), mat(0xfff1d6, { emissive: 0x333333 }));
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.x = 0.5;
+  g.add(nose);
+  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.6, 6), glowMat(0xffc21f));
+  jet.rotation.z = Math.PI / 2;
+  jet.geometry.translate(0, 0.3, 0);
+  jet.position.x = -0.35;
+  g.add(jet);
+  return { root: g, jet };
+}
+
 export interface ManModel {
   root: THREE.Group;
   /** Hangs from the parachute: it swings, and the man hangs below it. */

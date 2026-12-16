@@ -198,6 +198,25 @@ export const tuning = {
 
   smartBombs: 3,
 
+  missiles: {
+    /** The most missiles in flight at once. */
+    pool: 48,
+    /** Each flies this share of the play area's height in this many seconds, then disappears. */
+    rangeShare: 0.3,
+    life: 0.75,
+    /** The wait between one volley and the next: at least gapMin, plus up to gapExtra. */
+    gapMin: 0.5,
+    gapExtra: 1.5,
+    /** The late burst: how close to the ship it starts, how quickly it builds, how sharply it can turn, and its top speed as a multiple. */
+    burstRange: 40,
+    burstRise: 0.15,
+    burstTurn: 0.8,
+    burstBoost: 1.3,
+    /** How far a missile reaches out to touch the ship. */
+    reach: 4,
+    scale: 16,
+  },
+
   danger: {
     /** The ship's hit box, an oval this long and this tall either side of its centre. */
     shipHalfLength: 30,
