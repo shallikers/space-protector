@@ -10,6 +10,7 @@
  *   ├── Swarm                (a pool of darts, flying as a boids flock)
  *   ├── Men                  (parachute in at each level, then walk and wave)
  *   ├── Missiles             (a pool, fired by the landers)
+ *   ├── Abductions           (landers taking men; the ship catching and setting them down)
  *   ├── Laser                (a pool of beams)
  *   ├── SmartBomb
  *   └── Score
@@ -22,6 +23,7 @@ import { Signal } from '../core/signal';
 import type { ActionFrame } from '../input/actions';
 import type { KeyLayoutName } from '../input/keyLayouts';
 import { tuning } from '../tuning';
+import { Abductions } from './Abductions';
 import type { Blasts } from './Blasts';
 import { CameraRig } from './CameraRig';
 import { Egg, Lander, type Random, steerLanders, Swarm, type Target } from './invaders';
@@ -32,7 +34,7 @@ import type { FlightModelName } from './settings';
 import { pilotCommand, Ship } from './Ship';
 import { rel, type World } from './world';
 
-export type TargetKind = 'lander' | 'egg' | 'dart';
+export type TargetKind = 'lander' | 'egg' | 'dart' | 'man';
 
 /** The score, the high score and what the console shows. */
 export class Score {
@@ -130,6 +132,7 @@ export class Play {
   readonly men: Man[];
   readonly laser: Laser;
   readonly missiles = new Missiles();
+  readonly abductions: Abductions;
   readonly bomb = new SmartBomb();
   readonly score = new Score();
   /** Emitted with the new level number when a level is cleared and the next begins. */
@@ -160,6 +163,11 @@ export class Play {
     this.landers = Array.from({ length: tuning.landers.count }, () => new Lander());
     this.eggs = Array.from({ length: tuning.eggs.count }, () => new Egg());
     this.men = Man.make(random);
+    this.abductions = new Abductions(random);
+    this.abductions.points.connect((n) => {
+      this.score.score += n;
+    });
+    this.abductions.escaped.connect((l) => blasts.boom('small', l.xd, l.y + 10, [0xb45cff, 0xffe08a]));
     this.#obstacles = [this.eggs, this.swarm.darts];
     const d = tuning.danger;
     this.#dangers = [
@@ -167,6 +175,11 @@ export class Play {
       [this.eggs, 'egg', d.reachEgg],
       [this.swarm.darts, 'dart', d.reachDart],
     ];
+  }
+
+  /** What the laser can hit: every target, and the men too. Smart bombs never harm men. */
+  laserTargets(): Array<{ target: Target; kind: TargetKind; reach: number }> {
+    return [...this.targets(), ...this.men.map((target) => ({ target, kind: 'man' as const, reach: tuning.laser.hitMen }))];
   }
 
   /** Every target, with its kind, for the laser and the smart bomb. */
@@ -191,6 +204,7 @@ export class Play {
     this.swarm.clear();
     this.missiles.clear();
     this.laser.clear();
+    this.abductions.reset();
     this.#world.timeScale = 1;
     Man.places(this.men.length, this.#random).forEach((x, i) => this.men[i]?.stand(x, this.#random));
     this.landers.slice(0, tuning.landers.homeCount).forEach((l) => l.spawn(this.#random));
@@ -210,7 +224,10 @@ export class Play {
     this.#slow = 0;
     this.#over = false;
     this.#world.timeScale = 1;
+    this.abductions.reset();
     this.#spawnField();
+    // A new game brings every man back.
+    Man.places(this.men.length, this.#random).forEach((x, i) => this.men[i]?.stand(x, this.#random));
     Man.dropAll(this.men, this.#random);
   }
 
@@ -288,6 +305,7 @@ export class Play {
     this.#down = 0;
     this.#slow = tuning.danger.slowTime;
     this.#blasts.boom('big', ship.x, ship.y, [0xd6dbe6, 0xffc21f, 0xff4fa8]);
+    this.abductions.shipLost(this.men);
     this.shipLost.emit({ x: ship.x, y: ship.y });
   }
 
@@ -321,21 +339,32 @@ export class Play {
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     this.missiles.update(dt, this.landers, playing ? this.ship : null, this.#world, this.#random);
     const ship = playing ? this.ship : null;
-    for (const m of this.men) m.update(dt, ship, this.#random, realDt);
+    // On the title screen the landers hunt as at the first level.
+    this.abductions.update(dt, this.landers, this.men, ship, playing ? this.score.level : 1);
+    for (const m of this.men) {
+      if (m.update(dt, ship, this.#random, realDt) === 'died') this.#manDies(m);
+    }
     this.laser.update(dt);
   }
 
   fire(): void {
-    for (const { target, kind } of this.laser.fire(this.targets())) this.kill(target, kind, false);
+    for (const { target, kind } of this.laser.fire(this.laserTargets())) this.kill(target, kind, false);
   }
 
   /** Destroys a target: a blast in its colours, its score, and for an egg, the swarm hatches. A bombed egg does not hatch. */
   readonly kill = (target: Target, kind: TargetKind, bombed: boolean): void => {
+    if (kind === 'man') {
+      (target as Man).die();
+      this.#manDies(target as Man);
+      return;
+    }
     target.alive = false;
     const b = this.#blasts;
     if (kind === 'lander') {
       b.boom('small', target.hitX, target.y, [0x7cff6b, 0x2e7a3a, 0xfff1d6]);
       this.score.score += tuning.landers.score;
+      // The man it was carrying falls.
+      this.abductions.release(target as Lander);
     } else if (kind === 'egg') {
       b.boom('medium', target.hitX, target.y, bombed ? [0x8a4fd8, 0xff86c4] : [0x8a4fd8, 0xff86c4, 0xfff1d6]);
       this.score.score += tuning.eggs.score;
@@ -345,6 +374,11 @@ export class Play {
       this.score.score += tuning.darts.score;
     }
   };
+
+  /** A man has died: a small burst in his colours. */
+  #manDies(man: Man): void {
+    this.#blasts.boom('small', man.x, man.hitY, [0xffe08a, 0xb8964a]);
+  }
 
   #spawnField(): void {
     for (const l of this.landers) {
