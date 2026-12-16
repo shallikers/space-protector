@@ -331,8 +331,9 @@ export class PlayView {
       m.root.visible = e.alive;
       if (!e.alive) return;
       place(m.root, e.x, e.y, DEPTH.egg(i));
-      m.root.rotation.y = e.t * 0.4;
-      m.seams.material.opacity = 0.25 + (Math.sin(e.t * 2.2) + 1) * 0.2;
+      // Spinning about its long axis, which lies across the screen.
+      m.root.rotation.x = e.t * tuning.eggs.spin;
+      m.seams.material.opacity = 0.25 + (Math.sin(e.t * 2.2) + 1) * 0.3;
       m.light.visible = morseOn(e.t);
     });
     play.swarm.darts.forEach((d, i) => {

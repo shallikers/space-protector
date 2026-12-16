@@ -103,7 +103,7 @@ export const tuning = {
     /** How close a target must be to the beam's line to be hit. */
     hitDarts: 14,
     hitLanders: 22,
-    hitEggs: 30,
+    hitEggs: 22,
     hitMen: 12,
     /** How far behind the nose a target can still be hit. */
     hitBehind: 12,
@@ -142,7 +142,9 @@ export const tuning = {
     minY: 40,
     rangeY: 140,
     bob: 20,
-    scale: 20,
+    /** About a lander's size, lying on its side, and how fast it spins about its long axis. */
+    scale: 17,
+    spin: 1.6,
     /** The length of one Morse dot, for the light on top of each egg. */
     morseDot: 0.14,
     /** The word the light spells out, over and over. */

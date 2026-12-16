@@ -213,6 +213,7 @@ export class HudView {
     for (const l of play.landers) if (l.alive && !l.mutant) c.fillRect(sx(l.hitX) - 2, sy(l.y) - 2, 4, 4);
     c.fillStyle = '#B45CFF';
     for (const l of play.landers) if (l.alive && l.mutant) c.fillRect(sx(l.hitX) - 2, sy(l.y) - 2, 4, 4);
+    c.fillStyle = '#FF3A3A';
     for (const e of play.eggs) if (e.alive) c.fillRect(sx(e.x) - 3, sy(e.y) - 3, 6, 6);
     c.fillStyle = '#FF6A9A';
     for (const d of play.swarm.darts) if (d.alive) c.fillRect(sx(d.x) - 1.5, sy(d.y) - 1.5, 3, 3);
