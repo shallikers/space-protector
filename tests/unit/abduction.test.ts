@@ -293,6 +293,31 @@ describe('abduction in play', () => {
     expect(man.alive).toBe(false);
   });
 
+  it('drops the man alive when the laser hits the lander, and kills him only when it hits his body', () => {
+    const shoot = (beamY: (lander: { y: number }, man: { hitY: number }) => number): { lander: Lander; man: Man } => {
+      const play = setUp();
+      for (const l of play.landers) l.alive = false;
+      const lander = play.landers[0], man = play.men[0];
+      if (!lander || !man) throw new Error('missing');
+      lander.spawn(Math.random);
+      man.grab();
+      Object.assign(lander, { x: play.ship.x + 150, xd: play.ship.x + 150, y: 100, mode: 'rising', prey: man });
+      Object.assign(man, { x: lander.xd, y: lander.y - tuning.abduction.carryDrop });
+      play.ship.facing = 1;
+      play.ship.y = beamY(lander, man) - tuning.laser.heightOffset;
+      play.fire();
+      return { lander, man };
+    };
+    // Through the very bottom of the lander's hit area: the lander dies, the man falls alive.
+    const low = shoot((l) => l.y - tuning.laser.hitLanders + 1);
+    expect(low.lander.alive).toBe(false);
+    expect(low.man.alive).toBe(true);
+    expect(low.man.state).toBe('falling');
+    // Through his body: he dies.
+    const body = shoot((_, m) => m.hitY);
+    expect(body.man.alive).toBe(false);
+  });
+
   it('drops the man when a lander carrying him is shot', () => {
     const play = setUp();
     const lander = play.landers[0], man = play.men[0];
