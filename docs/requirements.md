@@ -35,12 +35,12 @@ The classic game loop is kept, and each change is recorded in the table below. P
 | World | Several screens wide, wrapping round | Five screens wide, wrapping round. The join is never seen |
 | Camera | Planetoid: ship 25% in, sweeping across on reverse. Defender: ship near the back edge | Both offered, through the two flight models |
 | Controls | Planetoid and Defender schemes differ | Two key layouts and two flight models, chosen independently |
-| The ship | A flat sprite | A plane-like 3D ship that banks when climbing and diving, fires jets when thrusting and barrel rolls to reverse |
+| The ship | A flat sprite | A plane-like 3D ship that banks when climbing and diving, fires jets when thrusting and makes a quick banked turn to reverse |
 | Laser | A long streak across the screen | Kept. Lethal only as it fires, with a harmless glowing afterglow that lights the scene |
-| Smart bombs | Three, one more every 10,000 points | Kept, with a visible shockwave |
+| Smart bombs | Three, one more every 10,000 points | Three, one more each biome, up to 6. Kept, with a visible shockwave |
 | Hyperspace | A random jump | Left out. The smart bomb is the escape |
 | Men | Stand on the ridge line | Drop in at the start of a level and stand in front of the mountains |
-| Rescues | Caught men are carried and set down | Caught men hang in a swinging line behind the ship, and jump off below a mountain peak |
+| Rescues | Caught men are carried and set down | Caught men hang from a cable under the ship, and let go when it flies down to the ground |
 | Last man lost | The planet explodes and play moves to open space | The planet stays, but its mountains are shattered and burning |
 | Planet restored | Every fifth wave | Kept |
 | Invaders | Lander, mutant, pod and swarmer, bomber, baiter | Kept, with the swarm flying as a boids flock |
@@ -155,8 +155,8 @@ The ship is the hero model of the game, so it gets the most detail and polish. I
 
 - **Banking.** The ship rolls slightly one way when climbing and the other way when diving. The bank eases back to level when the ship stops climbing or diving.
 - **Jets.** The jets fire when the ship accelerates. The flames grow and brighten with thrust, with a glow behind at full speed.
-- **Reverse.** The ship barrel rolls as it swings round to face the other way. The camera sweep happens at the same time, so the turn costs no extra time.
-- **Changing your mind.** Reversing again mid-roll is allowed. The ship rolls back from wherever it is.
+- **Reverse.** The ship makes a quick turn with a bank as it swings round to face the other way. There is no barrel roll: it was tried and taken out. The camera sweep happens at the same time, so the turn costs no extra time.
+- **Changing your mind.** Reversing again mid-turn is allowed. The ship turns back from wherever it is.
 - **Control during the roll.** The ship can fire and move during the roll, so the player is never held up.
 - **Lighting.** The ship is lit by the same angled light as the mountains, so it sits in the same world.
 - **Level start.** The ship flies in at the start of each level.
@@ -207,7 +207,7 @@ A rescue therefore needs care: a level shot at an invader also kills the man it 
 
 - **Effect.** A smart bomb destroys every invader in the main window. Invaders elsewhere in the world, seen only on the radar, are untouched.
 - **Men.** Smart bombs never harm men.
-- **Supply.** The player starts with three. One more is given every 10,000 points, with an extra life, as in Planetoid.
+- **Supply.** The player starts with three. One more is given each time the biome changes, every 3 levels, up to 6. Unused smart bombs carry over to the next ship, and are not topped up when a ship is lost.
 - **Look.** A shockwave ripples out across the screen, with a matching pulse across the radar. Every invader on screen breaks apart in 3D at once.
 - **Hyperspace.** There is no hyperspace. The smart bomb is the escape.
 
@@ -219,13 +219,14 @@ The men are what the player protects. Losing them changes the game, so their rul
 
 ### 7.1 The Men
 
-- **Arrival.** At the start of the first level, ten men drop in from the top of the screen. They land on the ground in front of the mountains.
+- **Arrival.** At the start of every level, the surviving men parachute in while the READY or LEVEL message shows.
 - **Carry-over.** The men who survive a level carry on to the next. Numbers fall over time until the planet is restored.
-- **Abduction.** An invader that is over a man stops, drops lower, picks him up and slowly climbs.
+- **Abduction.** A lander that passes over a man starts an abduction, if the limit allows. A beam shines down, the lander moves slowly straight down to him, grabs him and floats slowly straight up. The man never runs: he points, fires a harmless little gun, then cowers.
+- **How many at once.** 2 men at levels 1 to 3, 3 at levels 4 to 6, and 4 from level 7.
 - **Saving a man.** The player must shoot the invader before it finishes climbing. If it gets away, the man dies and the invader becomes a mutant.
 - **Falling.** A man dropped from too high dies when he hits the ground.
-- **Catching.** The player can catch a falling man. He hangs from the back of the ship, and several can hang in a line.
-- **Setting down.** When the ship goes below a mountain peak, the men hanging from it jump off to the ground.
+- **Catching.** The player can catch a falling man by flying into him. He hangs from a short cable under the ship, and each man caught after him holds on a little further forward.
+- **Setting down.** When the ship flies down to the ground, the men let go one at a time. Each lands at least 5% of the screen width from any man on the ground, and celebrates.
 - **Friendly fire.** A falling man, or a man being carried, dies if he is shot.
 
 Every rescue is a choice between risk and reward.
@@ -252,7 +253,7 @@ There are five invader types, all low-poly 3D models. Each has its own colour on
 | Invader | Behaviour | Threat |
 | --- | --- | --- |
 | Lander | Looks a bit like a classic Space Invader. Swirls as it moves, and abducts men | Fires missiles. Becomes a mutant if an abduction succeeds |
-| Mutant | Fast and aggressive. Homes in on the ship and moves erratically, avoiding the line of the laser | Fires missiles. Every invader becomes one when the last man dies |
+| Mutant | Fast and very dangerous: violet with a red ring. Flies at 600 and moves erratically, heading straight for the ship to ram it | Does not fire missiles. Every invader becomes one when the last man dies |
 | Egg | Large and slow. Shooting it releases a swarm | The swarm |
 | Swarm | Small, fast invaders that flock like birds towards the ship | Collision. Their momentum makes them overshoot, so a skilled player can dodge them |
 | Bomber | Moves in a small flock and leaves a trail of bombs | The bombs hang as hazards to fly round or shoot |
@@ -275,6 +276,10 @@ The swarm's feel is tuned by playing it in test mode, without code changes.
 
 - **Pattern.** Invaders fire four missiles at once: north, east, south and west. The next volley goes out on the four diagonals. The two crosses alternate, so the player learns to read the gaps.
 - **Close range.** When a missile gets close to the ship, it fires its engine and curves in with momentum. The turn is small and late, so it is mainly for show. The engine uses the same jet effect as the ship, on a small scale.
+- **Range and speed.** Each missile flies 30% of the play area's height in 0.75 of a second, then disappears.
+- **The gap.** A random 0.5 to 2 seconds passes between one volley and the next.
+- **Lined up.** If the ship sits on one of a lander's eight firing lines, within range, and none of its missiles is in flight, it always fires, on the shape that holds the ship's line.
+- **Abducting.** A lander holds its fire while it abducts.
 - **Scaling.** Fire rate and missile speed are set per level in the level table.
 
 A player who has read the cross pattern is rarely caught out by the late curve.
@@ -288,7 +293,7 @@ Later levels bring harder enemies. The difficulty is set by a level table, which
 - **Start.** READY PLAYER ONE and the level number show. The ship flies in, and on a restore level the men drop in.
 - **Clearing.** A level is cleared when every lander has been destroyed.
 - **End.** The last invader explodes in slow motion, then the celebration starts. A bonus is given for each man still alive.
-- **Lives.** The player starts with three ships and gains one every 10,000 points.
+- **Lives.** The player starts with three ships. One more is given each time the biome changes, every 3 levels, up to 6. Points never bring extra ships or bombs.
 - **Game over.** After the last ship, GAME OVER shows, then initials for a high score, then the menu.
 
 ### 9.2 Level Table
