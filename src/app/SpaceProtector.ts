@@ -56,6 +56,7 @@ export interface GameSnapshot {
   ships: number;
   bombs: number;
   shipAlive: boolean;
+  menDropping: number;
   frames: number;
   stageScale: number;
 }
@@ -208,6 +209,7 @@ export class SpaceProtector {
       ships: p.score.ships,
       bombs: p.score.bombs,
       shipAlive: p.ship.alive,
+      menDropping: p.men.filter((m) => m.state === 'dropping').length,
       frames: this.#frames,
       stageScale: this.stage.scale,
     };

@@ -1,5 +1,5 @@
 /**
- * The invaders, the eggs, the swarm and the men: their rules, with no drawing.
+ * The invaders, the eggs and the swarm: their rules, with no drawing.
  *
  * Each kind lives in a fixed pool, made once. Killing one only marks it as not
  * alive, and spawning reuses a free one, so nothing is created during play.
@@ -221,26 +221,5 @@ export class Swarm {
 
   clear(): void {
     for (const d of this.darts) d.alive = false;
-  }
-}
-
-/** A man standing on the ground, waving. */
-export class Man {
-  readonly x: number;
-  phase: number;
-
-  constructor(x: number, phase: number) {
-    this.x = x;
-    this.phase = phase;
-  }
-
-  update(dt: number): void {
-    this.phase += dt;
-  }
-
-  /** The men, spread evenly round the world with a little jitter. */
-  static spread(random: Random): Man[] {
-    const m = tuning.men;
-    return Array.from({ length: m.count }, (_, i) => new Man(wrapX((i + 0.5) * (WORLD / m.count) + (random() - 0.5) * m.jitter), random() * 6));
   }
 }

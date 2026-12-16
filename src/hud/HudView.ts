@@ -202,7 +202,8 @@ export class HudView {
     // On the title screen the radar shows the game's name, fixed in place. It does not scroll with the world.
     if (mode === 'home' || mode === 'splash') for (const t of this.shell.title) glyphAt(c, t.ch, RAD_X + (t.x / WORLD) * RAD_W, RAD_Y + (RAD_H - 26) / 2, 26);
     c.fillStyle = '#FFE08A';
-    for (const m of play.men) c.fillRect(sx(m.x) - 1.5, RAD_Y + RAD_H - 5, 3, 3);
+    // Men on the ground sit on the bottom row. A man parachuting in shows at his height.
+    for (const m of play.men) c.fillRect(sx(m.x) - 1.5, m.state === 'dropping' ? Math.max(RAD_Y + 1, sy(m.y) - 1.5) : RAD_Y + RAD_H - 5, 3, 3);
     c.fillStyle = '#7CFF6B';
     for (const l of play.landers) if (l.alive) c.fillRect(sx(l.hitX) - 2, sy(l.y) - 2, 4, 4);
     c.fillStyle = '#B45CFF';

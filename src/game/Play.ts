@@ -8,7 +8,7 @@
  *   ├── Ship ── reversed ──▶ CameraRig, Laser
  *   ├── Landers, Eggs        (pools)
  *   ├── Swarm                (a pool of darts, flying as a boids flock)
- *   ├── Men
+ *   ├── Men                  (parachute in at each level, then walk and wave)
  *   ├── Laser                (a pool of beams)
  *   ├── SmartBomb
  *   └── Score
@@ -23,7 +23,8 @@ import type { KeyLayoutName } from '../input/keyLayouts';
 import { tuning } from '../tuning';
 import type { Blasts } from './Blasts';
 import { CameraRig } from './CameraRig';
-import { Egg, Lander, Man, type Random, Swarm, type Target } from './invaders';
+import { Egg, Lander, type Random, Swarm, type Target } from './invaders';
+import { Man } from './men';
 import { Laser } from './Laser';
 import type { FlightModelName } from './settings';
 import { pilotCommand, Ship } from './Ship';
@@ -153,7 +154,7 @@ export class Play {
     this.laser = new Laser(this.ship);
     this.landers = Array.from({ length: tuning.landers.count }, () => new Lander(random));
     this.eggs = Array.from({ length: tuning.eggs.count }, () => new Egg());
-    this.men = Man.spread(random);
+    this.men = Man.make(random);
     const d = tuning.danger;
     this.#dangers = [
       [this.landers, 'lander', d.reachLander],
@@ -184,6 +185,7 @@ export class Play {
     this.swarm.clear();
     this.laser.clear();
     this.#world.timeScale = 1;
+    Man.places(this.men.length, this.#random).forEach((x, i) => this.men[i]?.stand(x, this.#random));
     this.landers.slice(0, tuning.landers.homeCount).forEach((l) => l.spawn(this.#random));
   }
 
@@ -201,6 +203,7 @@ export class Play {
     this.#over = false;
     this.#world.timeScale = 1;
     this.#spawnField();
+    Man.dropAll(this.men, this.#random);
   }
 
   /** One step of play: the pilot's actions, the ship, the camera, danger, and the next level when this one is clear. */
@@ -229,6 +232,7 @@ export class Play {
         this.score.level++;
         if ((this.score.level - 1) % tuning.game.levelsPerTheme === 0) this.score.gainBiome();
         this.#spawnField();
+        Man.dropAll(this.men, this.#random);
         this.levelStarted.emit(this.score.level);
       }
     }
@@ -300,7 +304,8 @@ export class Play {
     for (const l of this.landers) if (l.alive) l.update(dt);
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
-    for (const m of this.men) m.update(dt);
+    const ship = playing ? this.ship : null;
+    for (const m of this.men) m.update(dt, ship, this.#random, realDt);
     this.laser.update(dt);
   }
 
