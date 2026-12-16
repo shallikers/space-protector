@@ -195,8 +195,11 @@ export const tuning = {
     /** He waves when the ship passes this close, for this long. */
     waveReach: 160,
     waveTime: 1.6,
-    /** How far above his feet his middle is, where the laser hits him. */
-    middle: 11,
+    /**
+     * Where the laser hits him, measured up from his feet. His model is drawn 10 below
+     * that height, so this puts the hit on the middle of his body as drawn.
+     */
+    middle: 1,
     /** Falling with no parachute: gentle gravity, his top speed, and the fall that kills him. */
     gravity: 70,
     fallMax: 120,
