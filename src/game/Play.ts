@@ -23,7 +23,7 @@ import type { KeyLayoutName } from '../input/keyLayouts';
 import { tuning } from '../tuning';
 import type { Blasts } from './Blasts';
 import { CameraRig } from './CameraRig';
-import { Egg, Lander, type Random, Swarm, type Target } from './invaders';
+import { Egg, Lander, type Random, steerLanders, Swarm, type Target } from './invaders';
 import { Man } from './men';
 import { Laser } from './Laser';
 import type { FlightModelName } from './settings';
@@ -143,6 +143,8 @@ export class Play {
   #down = 0;
   #slow = 0;
   #over = false;
+  /** What the landers steer round, besides each other. */
+  readonly #obstacles: ReadonlyArray<ReadonlyArray<Target>>;
   /** Everything that can touch the ship: each pool, its kind and how far it reaches. */
   readonly #dangers: ReadonlyArray<readonly [ReadonlyArray<Target>, TargetKind, number]>;
 
@@ -152,9 +154,10 @@ export class Play {
     this.#random = random;
     this.camera = new CameraRig(this.ship, world);
     this.laser = new Laser(this.ship);
-    this.landers = Array.from({ length: tuning.landers.count }, () => new Lander(random));
+    this.landers = Array.from({ length: tuning.landers.count }, () => new Lander());
     this.eggs = Array.from({ length: tuning.eggs.count }, () => new Egg());
     this.men = Man.make(random);
+    this.#obstacles = [this.eggs, this.swarm.darts];
     const d = tuning.danger;
     this.#dangers = [
       [this.landers, 'lander', d.reachLander],
@@ -301,7 +304,7 @@ export class Play {
   updateField(realDt: number, playing: boolean): void {
     const dt = realDt * this.#world.timeScale;
     this.bomb.update(realDt, this.#world, this.#blasts, this.targets(), this.kill);
-    for (const l of this.landers) if (l.alive) l.update(dt);
+    steerLanders(this.landers, this.#obstacles, dt, this.#random);
     for (const e of this.eggs) if (e.alive) e.update(dt);
     this.swarm.update(dt, playing && this.ship.alive ? this.ship : null);
     const ship = playing ? this.ship : null;
