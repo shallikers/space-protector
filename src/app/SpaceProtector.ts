@@ -204,6 +204,7 @@ export class SpaceProtector {
     const man = this.play.men.find((m) => m.state === 'walking'), lander = this.play.landers.find((l) => l.alive && l.mode === 'flying');
     if (this.shell.mode !== 'play' || !man || !lander) return;
     this.play.ship.shield = 999;
+    this.play.abductions.ready();
     lander.resumeFlight();
     Object.assign(lander, { x: man.x, xd: man.x, y: man.y + tuning.abduction.grabHeight + 20, vx: 0 });
   }

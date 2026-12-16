@@ -3,7 +3,7 @@
  * together, with no drawing.
  *
  * - A lander that passes over a man on the ground starts an abduction, if the
- *   limit for the level allows. It moves slowly straight down to him, grabs
+ *   limit for the level allows and the rest since the last one is over. It moves slowly straight down to him, grabs
  *   him, and floats slowly straight up. At the top of the screen it eats him.
  * - Shoot it while it carries him and he falls. The ship catches a falling man
  *   by flying into him, and he hangs from its cable.
@@ -37,10 +37,26 @@ export class Abductions {
   #run = 0;
   /** Time until the next man may let go. */
   #letGoIn = 0;
+  /** Time until the next abduction may start. */
+  #restIn = 0;
+  /** False only in unit tests, so they need not wait out the rests. */
+  readonly #rests: boolean;
   readonly #random: Random;
 
-  constructor(random: Random) {
+  constructor(random: Random, options: { rests?: boolean } = {}) {
     this.#random = random;
+    this.#rests = options.rests ?? true;
+  }
+
+  /** A fresh rest, between the shortest and the longest. */
+  #rest(): number {
+    const a = tuning.abduction;
+    return this.#rests ? a.restMin + this.#random() * a.restExtra : 0;
+  }
+
+  /** Test mode only: lets the next abduction start straight away. */
+  ready(): void {
+    this.#restIn = 0;
   }
 
   /** How many men can be taken at once at a level: 2, then one more each biome, up to 4. */
@@ -57,6 +73,7 @@ export class Abductions {
 
   #hunt(dt: number, landers: readonly Lander[], men: readonly Man[], level: number): void {
     const a = tuning.abduction;
+    this.#restIn = Math.max(0, this.#restIn - dt);
     let taking = 0;
     for (const l of landers) if (l.alive && l.mode !== 'flying') taking++;
     for (const l of landers) {
@@ -64,7 +81,7 @@ export class Abductions {
       const man = l.prey;
       if (l.mode === 'flying') {
         // Mutants hunt the ship, not men.
-        if (l.mutant || taking >= Abductions.limit(level)) continue;
+        if (l.mutant || taking >= Abductions.limit(level) || this.#restIn > 0) continue;
         let found: Man | null = null;
         for (const m of men) if (m.state === 'walking' && Math.abs(rel(l.xd, m.x)) < a.startReach && l.y > m.y + a.grabHeight) found = m;
         if (!found) continue;
@@ -72,6 +89,7 @@ export class Abductions {
         l.prey = found;
         found.target(this.#random);
         taking++;
+        this.#restIn = this.#rest();
         continue;
       }
       // An abducting lander moves in a straight line, away from the flock, but keeps spinning.
@@ -182,5 +200,6 @@ export class Abductions {
   reset(): void {
     this.#run = 0;
     this.#letGoIn = 0;
+    this.#restIn = this.#rest();
   }
 }

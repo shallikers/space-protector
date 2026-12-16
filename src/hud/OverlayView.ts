@@ -17,7 +17,7 @@ import { MENU_BOX, MENU_ITEM_GAP, MENU_ITEM_Y, STAGE_H, STAGE_W, WS } from './la
 
 const HELP: Readonly<Record<KeyLayoutName, string>> = {
   planetoid: 'A Z climb and dive   SHIFT thrust   SPACE reverse   RETURN fire   TAB smart bomb   ESC home',
-  arrows: 'UP DOWN climb and dive   LEFT RIGHT fly and reverse   SPACE fire   TAB smart bomb   ESC home',
+  arrows: 'UP DOWN or A Z climb and dive   LEFT RIGHT fly and reverse   SPACE fire   TAB smart bomb   ESC home',
 };
 const HELP_2 = 'T OR TAP  NEXT THEME   1 2 3 4 SET OFF EXPLOSIONS';
 

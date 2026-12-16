@@ -32,16 +32,18 @@ export const KEY_LAYOUTS: Readonly<Record<KeyLayoutName, KeyLayout>> = {
     ...SHARED_KEYS,
     up: ['KeyA'],
     down: ['KeyZ'],
-    left: ['Comma'],
-    right: ['Period'],
+    // The left and right arrows work too, as Comma and Full stop do.
+    left: ['Comma', 'ArrowLeft'],
+    right: ['Period', 'ArrowRight'],
     thrust: ['ShiftLeft', 'ShiftRight'],
     reverse: ['Space'],
     fire: ['Enter', 'NumpadEnter'],
   },
   arrows: {
     ...SHARED_KEYS,
-    up: ['ArrowUp'],
-    down: ['ArrowDown'],
+    // A and Z climb and dive too, as in the Planetoid layout.
+    up: ['ArrowUp', 'KeyA'],
+    down: ['ArrowDown', 'KeyZ'],
     // With the arrow keys, holding the way the ship faces thrusts, and pressing
     // the other way reverses. So there are no separate thrust or reverse keys.
     left: ['ArrowLeft'],

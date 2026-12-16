@@ -46,6 +46,16 @@ function ranges(look: Pick<ThemeLook, 'far' | 'middle'>): { far: Range; mid: Ran
   return { far, mid, rnd };
 }
 
+/** A district drawn small for the radar. The picture is drawn at twice its size, for sharpness. `footX` and `footY` are where its origin, the middle of its foot, sits in the picture. */
+export interface DistrictPicture {
+  canvas: HTMLCanvasElement;
+  footX: number;
+  footY: number;
+}
+
+/** How big the radar's district pictures are drawn, against the districts as they are drawn in the backdrop: twice the size they show at. */
+const PICTURE_DRAW = 2 * tuning.radar.pictures;
+
 export class BackdropView {
   readonly #far: CanvasRenderingContext2D;
   readonly #near: CanvasRenderingContext2D;
@@ -58,6 +68,8 @@ export class BackdropView {
   #districts: readonly District[] = DISTRICTS.valley;
   #strips: { far: Strip | null; back: Strip | null; mid: Strip | null } = { far: null, back: null, mid: null };
   #sky!: CanvasGradient;
+  /** The radar's small picture of each district, made when first asked for after a theme change. */
+  #pictures: readonly DistrictPicture[] | null = null;
 
   constructor(far: CanvasRenderingContext2D, near: CanvasRenderingContext2D) {
     this.#far = far;
@@ -68,6 +80,48 @@ export class BackdropView {
     for (let x = 0; x <= LEN_I; x += 136) this.#hills.push(INFRA_Y - rnd.next() * 14);
     this.#hills[this.#hills.length - 1] = this.#hills[0] ?? INFRA_Y;
     this.apply('valley');
+  }
+
+  /**
+   * Each district drawn once, small, for the radar: the same picture as in the
+   * backdrop, still, and cropped to what is drawn. Made again after a theme change.
+   */
+  districtPictures(): readonly DistrictPicture[] {
+    if (this.#pictures) return this.#pictures;
+    const scale = P.districtScale * this.#look.scale * P.foreground * PICTURE_DRAW;
+    this.#pictures = this.#districts.map((district) => {
+      // Drawn on a roomy canvas first, then cropped to the parts that were drawn.
+      const w = Math.ceil(VW * 1.6 * scale), h = Math.ceil(VH * scale);
+      const work = document.createElement('canvas');
+      work.width = w;
+      work.height = h;
+      const ctx = work.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return { canvas: work, footX: 0, footY: 0 };
+      const keep = setPen(ctx);
+      ctx.translate(w / 2, h - 2);
+      ctx.scale(scale, scale);
+      setInk(null);
+      district(0);
+      setPen(keep);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if ((data[(y * w + x) * 4 + 3] ?? 0) < 24) continue;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+      if (x1 < 0) return { canvas: work, footX: w / 2, footY: h - 2 };
+      const canvas = document.createElement('canvas');
+      canvas.width = x1 - x0 + 1;
+      canvas.height = y1 - y0 + 1;
+      canvas.getContext('2d')?.drawImage(work, -x0, -y0);
+      return { canvas, footX: w / 2 - x0, footY: h - 2 - y0 };
+    });
+    return this.#pictures;
   }
 
   get look(): ThemeLook {
@@ -89,6 +143,7 @@ export class BackdropView {
     this.#farRange = far;
     this.#midRange = mid;
     this.#districts = DISTRICTS[id];
+    this.#pictures = null;
     const strip = (name: ThemeLook['farStrip'], len: number): Strip | null => {
       if (!name) return null;
       const paint = STRIPS[name];
